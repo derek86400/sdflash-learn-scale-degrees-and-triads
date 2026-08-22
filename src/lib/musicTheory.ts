@@ -23,7 +23,6 @@ export interface ScaleDegreeCard {
   keyRoot: ParsedNote;
   keyMode: KeyMode;
   degree: number;
-  degreeLabel: string;
   prompt: string;
   answer: string;
 }
@@ -73,16 +72,6 @@ const MAJOR_KEY_SIGNATURES: Record<number, Accidental[]> = {
   [-5]: ["b", "b", "b", "b", "b"],
   [-6]: ["b", "b", "b", "b", "b", "b"],
   [-7]: ["b", "b", "b", "b", "b", "b", "b"],
-};
-
-const SCALE_DEGREE_NAMES: Record<number, string> = {
-  1: "Tonic",
-  2: "Supertonic",
-  3: "Mediant",
-  4: "Subdominant",
-  5: "Dominant",
-  6: "Submediant",
-  7: "Leading Tone",
 };
 
 const ROOTS: ParsedNote[] = [
@@ -308,8 +297,11 @@ export function getScaleDegree(
   return scale[degree - 1];
 }
 
-export function formatDegreeLabel(degree: number): string {
-  return SCALE_DEGREE_NAMES[degree] ?? `Degree ${degree}`;
+function formatOrdinal(degree: number): string {
+  if (degree === 1) return "1st";
+  if (degree === 2) return "2nd";
+  if (degree === 3) return "3rd";
+  return `${degree}th`;
 }
 
 export function generateTriadCard(
@@ -337,16 +329,13 @@ export function generateScaleDegreeCard(
 ): ScaleDegreeCard {
   const keyRoot = parseNote(keyRootInput);
   const note = getScaleDegree(keyRootInput, mode, degree);
-  const degreeLabel = formatDegreeLabel(degree);
-  const ordinal = degree === 1 ? "1st" : degree === 2 ? "2nd" : degree === 3 ? "3rd" : `${degree}th`;
 
   return {
     type: "scaleDegree",
     keyRoot,
     keyMode: mode,
     degree,
-    degreeLabel,
-    prompt: `What is the ${ordinal} (${degreeLabel}) of ${formatNote(keyRoot)} ${mode}?`,
+    prompt: `What is the ${formatOrdinal(degree)} of ${formatNote(keyRoot)} ${mode}?`,
     answer: formatNote(note),
   };
 }

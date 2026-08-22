@@ -106,8 +106,14 @@ describe("card generators", () => {
 
   it("generates scale degree card content", () => {
     const card = generateScaleDegreeCard("Eb", "Major", 5);
-    expect(card.prompt).toContain("Dominant");
+    expect(card.prompt).toBe("What is the 5th of Eb Major?");
     expect(card.answer).toBe("Bb");
+  });
+
+  it("omits functional degree names from prompts", () => {
+    const card = generateScaleDegreeCard("D", "Major", 4);
+    expect(card.prompt).toBe("What is the 4th of D Major?");
+    expect(card.prompt).not.toMatch(/Mediant|Subdominant|Dominant|Tonic/i);
   });
 
   it("generates 48 triad cards", () => {
