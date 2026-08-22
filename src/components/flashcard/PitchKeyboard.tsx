@@ -112,17 +112,20 @@ export function useAudioOnReveal(notes: string[], enabled: boolean, revealed: bo
   useEffect(() => {
     if (!enabled || !revealed || notes.length === 0) return;
 
+    const rootNote = notes[0];
+    if (!rootNote) return;
+
     let cancelled = false;
-    let synth: import("tone").PolySynth<import("tone").Synth> | null = null;
+    let synth: import("tone").Synth | null = null;
 
     async function play() {
       try {
         const Tone = await import("tone");
         if (cancelled) return;
         await Tone.start();
-        synth = new Tone.PolySynth(Tone.Synth).toDestination();
-        const freqs = notes.map((note) => Tone.Frequency(note).toFrequency());
-        synth.triggerAttackRelease(freqs, "8n");
+        synth = new Tone.Synth().toDestination();
+        const freq = Tone.Frequency(rootNote).toFrequency();
+        synth.triggerAttackRelease(freq, 5);
       } catch {
         // Audio is optional for MVP
       }
@@ -133,7 +136,7 @@ export function useAudioOnReveal(notes: string[], enabled: boolean, revealed: bo
     return () => {
       cancelled = true;
       if (synth) {
-        synth.releaseAll();
+        synth.triggerRelease();
         synth.dispose();
       }
     };
