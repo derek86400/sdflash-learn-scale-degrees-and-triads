@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
@@ -281,3 +282,20 @@ export const useDeckStore = create<DeckStore>()(
     }
   )
 );
+
+export function useStoreHydrated(): boolean {
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    if (useDeckStore.persist.hasHydrated()) {
+      setHydrated(true);
+      return;
+    }
+
+    return useDeckStore.persist.onFinishHydration(() => {
+      setHydrated(true);
+    });
+  }, []);
+
+  return hydrated;
+}

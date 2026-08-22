@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { BookOpen, Layers, Music2, Play } from "lucide-react";
-import { useDeckStore } from "@/store/deckStore";
+import { useDeckStore, useStoreHydrated } from "@/store/deckStore";
 
 const deckIcons: Record<string, ReactNode> = {
   triads: <Music2 className="h-5 w-5" />,
@@ -11,11 +11,24 @@ const deckIcons: Record<string, ReactNode> = {
   main: <BookOpen className="h-5 w-5" />,
 };
 
+const DEFAULT_REVIEW_MODE = "selfGrade" as const;
+
+const EMPTY_STATS = {
+  due: 0,
+  new: 0,
+  learning: 0,
+  review: 0,
+  total: 0,
+};
+
 export function DeckList() {
+  const hydrated = useStoreHydrated();
   const decks = useDeckStore((s) => s.decks);
   const getStats = useDeckStore((s) => s.getStats);
   const settings = useDeckStore((s) => s.settings);
   const setReviewMode = useDeckStore((s) => s.setReviewMode);
+
+  const reviewMode = hydrated ? settings.reviewMode : DEFAULT_REVIEW_MODE;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
@@ -39,7 +52,7 @@ export function DeckList() {
               type="button"
               onClick={() => setReviewMode(mode)}
               className={`rounded-lg px-4 py-2 text-sm font-medium ${
-                settings.reviewMode === mode
+                reviewMode === mode
                   ? "bg-indigo-500 text-white"
                   : "border border-zinc-700 hover:bg-zinc-900"
               }`}
@@ -52,7 +65,7 @@ export function DeckList() {
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {decks.map((deck) => {
-          const stats = getStats(deck.id);
+          const stats = hydrated ? getStats(deck.id) : EMPTY_STATS;
           return (
             <article
               key={deck.id}

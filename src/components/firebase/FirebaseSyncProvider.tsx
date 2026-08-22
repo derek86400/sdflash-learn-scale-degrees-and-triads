@@ -40,9 +40,7 @@ const FirebaseSyncContext = createContext<FirebaseSyncContextValue>({
 const SYNC_DEBOUNCE_MS = 1000;
 
 export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<FirebaseSyncStatus>(
-    isFirebaseConfigured() ? "connecting" : "disabled"
-  );
+  const [status, setStatus] = useState<FirebaseSyncStatus>("disabled");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const userRef = useRef<User | null>(null);
@@ -53,6 +51,8 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
     if (!isFirebaseConfigured()) {
       return;
     }
+
+    setStatus("connecting");
 
     const auth = getFirebaseAuth();
     if (!auth) {
