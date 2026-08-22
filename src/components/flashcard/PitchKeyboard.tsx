@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { FlashcardContent, ParsedNote } from "@/lib/musicTheory";
 import { formatNote } from "@/lib/musicTheory";
 
@@ -108,53 +108,11 @@ export function PitchKeyboard({
   );
 }
 
-export function useAudioOnReveal(notes: string[], enabled: boolean, revealed: boolean) {
-  useEffect(() => {
-    if (!enabled || !revealed || notes.length === 0) return;
-
-    const rootNote = notes[0];
-    if (!rootNote) return;
-
-    let cancelled = false;
-    let synth: import("tone").Synth | null = null;
-
-    async function play() {
-      try {
-        const Tone = await import("tone");
-        if (cancelled) return;
-        await Tone.start();
-        synth = new Tone.Synth().toDestination();
-        const freq = Tone.Frequency(rootNote).toFrequency();
-        synth.triggerAttackRelease(freq, 5);
-      } catch {
-        // Audio is optional for MVP
-      }
-    }
-
-    void play();
-
-    return () => {
-      cancelled = true;
-      if (synth) {
-        synth.triggerRelease();
-        synth.dispose();
-      }
-    };
-  }, [enabled, notes, revealed]);
-}
-
 export function formatContentAnswer(content: FlashcardContent): string {
   if (content.type === "triad") {
     return content.answerDisplay;
   }
   return content.answer;
-}
-
-export function getContentNotes(content: FlashcardContent): string[] {
-  if (content.type === "triad") {
-    return content.answer;
-  }
-  return [content.answer];
 }
 
 export { formatNote };

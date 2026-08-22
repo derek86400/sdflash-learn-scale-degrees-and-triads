@@ -17,13 +17,15 @@ import {
   type ReviewStats,
   type SRSCard,
 } from "@/lib/srsEngine";
+import type { UserProgressDocument } from "@/lib/firebase/progressMerge";
+import { getProgressTimestamp } from "@/lib/firebase/progressMerge";
 
 export type ReviewMode = "input" | "selfGrade";
 
 export interface AppSettings {
   reviewMode: ReviewMode;
   dailyNewLimit: number;
-  playAudioOnReveal: boolean;
+  updatedAt?: number;
 }
 
 interface SessionState {
@@ -46,7 +48,11 @@ interface DeckStore {
   revealAnswer: () => void;
   gradeCurrent: (rating: Rating) => void;
   setReviewMode: (mode: ReviewMode) => void;
-  setPlayAudioOnReveal: (enabled: boolean) => void;
+  applySyncedProgress: (
+    cards: Record<string, SRSCard>,
+    settings: AppSettings
+  ) => void;
+  getProgressDocument: () => UserProgressDocument;
   getCurrentContent: () => FlashcardContent | null;
   getCurrentCard: () => SRSCard | null;
 }
@@ -54,7 +60,6 @@ interface DeckStore {
 const DEFAULT_SETTINGS: AppSettings = {
   reviewMode: "selfGrade",
   dailyNewLimit: 20,
-  playAudioOnReveal: true,
 };
 
 function contentKey(content: FlashcardContent): string {
@@ -103,6 +108,20 @@ function buildInitialData() {
 }
 
 const seed = buildInitialData();
+
+export function mergeStoredCards(
+  savedCards: Record<string, SRSCard> | undefined
+): Record<string, SRSCard> {
+  const mergedCards = { ...seed.cards, ...(savedCards ?? {}) };
+
+  for (const key of Object.keys(seed.content)) {
+    if (!mergedCards[key]) {
+      mergedCards[key] = seed.cards[key];
+    }
+  }
+
+  return mergedCards;
+}
 
 export const useDeckStore = create<DeckStore>()(
   persist(
@@ -197,14 +216,35 @@ export const useDeckStore = create<DeckStore>()(
 
       setReviewMode: (mode) => {
         set((state) => ({
-          settings: { ...state.settings, reviewMode: mode },
+          settings: {
+            ...state.settings,
+            reviewMode: mode,
+            updatedAt: Date.now(),
+          },
         }));
       },
 
-      setPlayAudioOnReveal: (enabled) => {
-        set((state) => ({
-          settings: { ...state.settings, playAudioOnReveal: enabled },
-        }));
+      applySyncedProgress: (cards, settings) => {
+        set({
+          cards: mergeStoredCards(cards),
+          settings: {
+            reviewMode: settings.reviewMode ?? DEFAULT_SETTINGS.reviewMode,
+            dailyNewLimit:
+              settings.dailyNewLimit ?? DEFAULT_SETTINGS.dailyNewLimit,
+          },
+        });
+      },
+
+      getProgressDocument: () => {
+        const { cards, settings } = get();
+        return {
+          cards,
+          settings,
+          updatedAt: Math.max(
+            getProgressTimestamp(cards),
+            settings.updatedAt ?? 0
+          ),
+        };
       },
 
       getCurrentContent: () => {
@@ -227,20 +267,13 @@ export const useDeckStore = create<DeckStore>()(
       }),
       merge: (persisted, current) => {
         const saved = persisted as Partial<DeckStore> | undefined;
-        const mergedCards = { ...seed.cards, ...(saved?.cards ?? {}) };
-
-        for (const key of Object.keys(seed.content)) {
-          if (!mergedCards[key]) {
-            mergedCards[key] = seed.cards[key];
-          }
-        }
 
         return {
           ...current,
           ...saved,
           decks: seed.decks,
           content: seed.content,
-          cards: mergedCards,
+          cards: mergeStoredCards(saved?.cards),
           settings: { ...DEFAULT_SETTINGS, ...(saved?.settings ?? {}) },
           session: current.session,
         };

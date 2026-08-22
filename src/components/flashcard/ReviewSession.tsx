@@ -4,9 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   formatContentAnswer,
-  getContentNotes,
   PitchKeyboard,
-  useAudioOnReveal,
 } from "@/components/flashcard/PitchKeyboard";
 import { validateFlashcardAnswer } from "@/lib/musicTheory";
 import { previewIntervals, type Rating } from "@/lib/srsEngine";
@@ -42,13 +40,6 @@ export function ReviewSession({ deckId }: { deckId: string }) {
     startSession(deckId);
     return () => endSession();
   }, [deckId, startSession, endSession]);
-
-  const answerNotes = useMemo(
-    () => (content ? getContentNotes(content) : []),
-    [content]
-  );
-
-  useAudioOnReveal(answerNotes, settings.playAudioOnReveal, session.revealed);
 
   const intervals = useMemo(
     () => (card ? previewIntervals(card) : null),

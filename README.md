@@ -9,7 +9,16 @@ An Anki-inspired spaced repetition flashcard app for music theory speed-drilling
 - **SRS Engine**: SM-2-style scheduler with New, Learning, Review, and Relearning states
 - **Review Modes**: Self-grade or typed input with an interactive pitch keyboard
 - **Keyboard Shortcuts**: Space to reveal, 1–4 to grade
-- **Persistence**: Review progress stored in LocalStorage via Zustand
+- **Persistence**: Review progress in LocalStorage, with optional Firebase cloud sync
+
+## Firebase setup
+
+1. Create a Firebase project and enable **Anonymous** sign-in (Authentication → Sign-in method).
+2. Create a Firestore database.
+3. Deploy rules from `firebase/firestore.rules` (users can only read/write their own progress).
+4. Copy `.env.example` to `.env.local` and fill in your web app config from Firebase console.
+
+Without env vars, the app runs locally with LocalStorage only.
 
 ## Getting Started
 

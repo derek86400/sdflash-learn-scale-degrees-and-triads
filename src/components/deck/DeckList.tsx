@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { BookOpen, Layers, Music2, Play, Volume2, VolumeX } from "lucide-react";
+import { BookOpen, Layers, Music2, Play } from "lucide-react";
 import { useDeckStore } from "@/store/deckStore";
 
 const deckIcons: Record<string, ReactNode> = {
@@ -16,7 +16,6 @@ export function DeckList() {
   const getStats = useDeckStore((s) => s.getStats);
   const settings = useDeckStore((s) => s.settings);
   const setReviewMode = useDeckStore((s) => s.setReviewMode);
-  const setPlayAudioOnReveal = useDeckStore((s) => s.setPlayAudioOnReveal);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
@@ -32,50 +31,22 @@ export function DeckList() {
       </header>
 
       <section className="mb-10 rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
-        <h2 className="text-lg font-semibold">Settings</h2>
-        <div className="mt-4 space-y-6">
-          <div>
-            <p className="text-sm text-zinc-400">Review mode</p>
-            <div className="mt-3 flex flex-wrap gap-3">
-              {(["selfGrade", "input"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setReviewMode(mode)}
-                  className={`rounded-lg px-4 py-2 text-sm font-medium ${
-                    settings.reviewMode === mode
-                      ? "bg-indigo-500 text-white"
-                      : "border border-zinc-700 hover:bg-zinc-900"
-                  }`}
-                >
-                  {mode === "selfGrade" ? "Self-Grade" : "Input + Keyboard"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className="text-sm text-zinc-400">Answer audio</p>
+        <h2 className="text-lg font-semibold">Review Mode</h2>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {(["selfGrade", "input"] as const).map((mode) => (
             <button
+              key={mode}
               type="button"
-              onClick={() => setPlayAudioOnReveal(!settings.playAudioOnReveal)}
-              className={`mt-3 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
-                settings.playAudioOnReveal
+              onClick={() => setReviewMode(mode)}
+              className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                settings.reviewMode === mode
                   ? "bg-indigo-500 text-white"
                   : "border border-zinc-700 hover:bg-zinc-900"
               }`}
             >
-              {settings.playAudioOnReveal ? (
-                <Volume2 className="h-4 w-4" />
-              ) : (
-                <VolumeX className="h-4 w-4" />
-              )}
-              {settings.playAudioOnReveal ? "Play on reveal" : "Audio off"}
+              {mode === "selfGrade" ? "Self-Grade" : "Input + Keyboard"}
             </button>
-            <p className="mt-2 text-xs text-zinc-500">
-              Plays chord or note when the answer is revealed.
-            </p>
-          </div>
+          ))}
         </div>
       </section>
 
