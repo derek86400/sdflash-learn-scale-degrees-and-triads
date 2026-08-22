@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { BookOpen, Layers, Music2, Play } from "lucide-react";
+import { SDFlashLogo } from "@/components/brand/SDFlashLogo";
 import { useDeckStore, useStoreHydrated } from "@/store/deckStore";
 
 const deckIcons: Record<string, ReactNode> = {
@@ -33,10 +34,18 @@ export function DeckList() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
       <header className="mb-10">
+        <div className="mb-4">
+          <SDFlashLogo size="lg" />
+        </div>
         <p className="text-sm uppercase tracking-widest text-indigo-300">
           SDFlash
         </p>
-        <h1 className="mt-2 text-4xl font-bold">Music Theory SRS</h1>
+        <h1 className="mt-2 text-xl font-bold leading-tight md:text-2xl">
+          Triad and Scale Degree
+        </h1>
+        <p className="mt-1.5 text-sm font-medium tracking-wide text-zinc-400">
+          Spaced Repetition
+        </p>
         <p className="mt-3 max-w-2xl text-zinc-400">
           Speed-drill triads and scale degrees with Anki-style scheduling,
           keyboard shortcuts, and strict note spelling.
