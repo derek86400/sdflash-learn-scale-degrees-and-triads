@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -9,19 +10,26 @@ import {
   type ReactNode,
 } from "react";
 import {
+  GoogleAuthProvider,
   onAuthStateChanged,
-  signInAnonymously,
+  signInWithPopup,
+  signOut as firebaseSignOut,
   type User,
 } from "firebase/auth";
-import { Cloud, CloudOff, Loader2 } from "lucide-react";
+import { Cloud, CloudOff, Loader2, LogIn, LogOut } from "lucide-react";
 import { isFirebaseConfigured } from "@/lib/firebase/config";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import { fetchUserProgress, saveUserProgress } from "@/lib/firebase/progress";
-import { mergeProgressDocuments } from "@/lib/firebase/progressMerge";
+import { getFirebaseAuthErrorMessage } from "@/lib/firebase/authErrors";
+import {
+  mergeProgressDocuments,
+  type UserProgressDocument,
+} from "@/lib/firebase/progressMerge";
 import { useDeckStore } from "@/store/deckStore";
 
 export type FirebaseSyncStatus =
   | "disabled"
+  | "local"
   | "connecting"
   | "synced"
   | "syncing"
@@ -30,29 +38,79 @@ export type FirebaseSyncStatus =
 interface FirebaseSyncContextValue {
   status: FirebaseSyncStatus;
   errorMessage: string | null;
+  user: User | null;
+  signInWithGoogle: () => Promise<void>;
+  signOut: () => Promise<void>;
+  authBusy: boolean;
 }
 
 const FirebaseSyncContext = createContext<FirebaseSyncContextValue>({
   status: "disabled",
   errorMessage: null,
+  user: null,
+  signInWithGoogle: async () => {},
+  signOut: async () => {},
+  authBusy: false,
 });
 
 const SYNC_DEBOUNCE_MS = 1000;
+const googleProvider = new GoogleAuthProvider();
 
 export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<FirebaseSyncStatus>("disabled");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
 
   const userRef = useRef<User | null>(null);
   const hydratingRef = useRef(false);
   const pushTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const transferSnapshotRef = useRef<UserProgressDocument | null>(null);
+
+  const hydrateFromRemote = useCallback(async (signedInUser: User) => {
+    hydratingRef.current = true;
+    setStatus("connecting");
+
+    try {
+      const local =
+        transferSnapshotRef.current ??
+        useDeckStore.getState().getProgressDocument();
+      transferSnapshotRef.current = null;
+
+      const remote = await fetchUserProgress(signedInUser.uid);
+
+      if (!remote) {
+        // First sign-in: upload all local progress to this account.
+        const payload = { ...local, updatedAt: Date.now() };
+        await saveUserProgress(signedInUser.uid, payload);
+        useDeckStore.getState().applySyncedProgress(payload.cards, payload.settings);
+        setStatus("synced");
+        setErrorMessage(null);
+        return;
+      }
+
+      const merged = mergeProgressDocuments(local, remote);
+      useDeckStore.getState().applySyncedProgress(merged.cards, merged.settings);
+      await saveUserProgress(signedInUser.uid, merged);
+
+      setStatus("synced");
+      setErrorMessage(null);
+    } catch (error) {
+      setStatus("error");
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to sync with Firebase."
+      );
+    } finally {
+      hydratingRef.current = false;
+    }
+  }, []);
 
   useEffect(() => {
     if (!isFirebaseConfigured()) {
       return;
     }
 
-    setStatus("connecting");
+    setStatus("local");
 
     const auth = getFirebaseAuth();
     if (!auth) {
@@ -61,47 +119,9 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    async function hydrateFromRemote(user: User) {
-      hydratingRef.current = true;
-      setStatus("connecting");
-
-      try {
-        const local = useDeckStore.getState().getProgressDocument();
-        const remote = await fetchUserProgress(user.uid);
-
-        if (!remote) {
-          await saveUserProgress(user.uid, local);
-          setStatus("synced");
-          setErrorMessage(null);
-          return;
-        }
-
-        const { winner, document } = mergeProgressDocuments(local, remote);
-
-        if (winner === "remote") {
-          useDeckStore.getState().applySyncedProgress(
-            document.cards,
-            document.settings
-          );
-        } else if (winner === "local") {
-          await saveUserProgress(user.uid, local);
-        }
-
-        setStatus("synced");
-        setErrorMessage(null);
-      } catch (error) {
-        setStatus("error");
-        setErrorMessage(
-          error instanceof Error ? error.message : "Failed to sync with Firebase."
-        );
-      } finally {
-        hydratingRef.current = false;
-      }
-    }
-
     async function pushToRemote() {
-      const user = userRef.current;
-      if (!user || hydratingRef.current) {
+      const currentUser = userRef.current;
+      if (!currentUser || hydratingRef.current) {
         return;
       }
 
@@ -109,7 +129,7 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
 
       try {
         const progress = useDeckStore.getState().getProgressDocument();
-        await saveUserProgress(user.uid, progress);
+        await saveUserProgress(currentUser.uid, progress);
         setStatus("synced");
         setErrorMessage(null);
       } catch (error) {
@@ -121,7 +141,7 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
     }
 
     function schedulePush() {
-      if (hydratingRef.current) {
+      if (!userRef.current || hydratingRef.current) {
         return;
       }
 
@@ -134,21 +154,18 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
       }, SYNC_DEBOUNCE_MS);
     }
 
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-      userRef.current = user;
+    const unsubscribeAuth = onAuthStateChanged(auth, (nextUser) => {
+      userRef.current = nextUser;
+      setUser(nextUser);
 
-      if (!user) {
-        void signInAnonymously(auth).catch((error) => {
-          setStatus("error");
-          setErrorMessage(
-            error instanceof Error ? error.message : "Anonymous sign-in failed."
-          );
-        });
+      if (!nextUser) {
+        setStatus("local");
+        setErrorMessage(null);
         return;
       }
 
       const startSync = () => {
-        void hydrateFromRemote(user);
+        void hydrateFromRemote(nextUser);
       };
 
       if (useDeckStore.persist.hasHydrated()) {
@@ -174,20 +191,105 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
         clearTimeout(pushTimeoutRef.current);
       }
     };
+  }, [hydrateFromRemote]);
+
+  const signInWithGoogle = useCallback(async () => {
+    const auth = getFirebaseAuth();
+    if (!auth) {
+      setStatus("error");
+      setErrorMessage("Firebase is not configured.");
+      return;
+    }
+
+    setAuthBusy(true);
+    setErrorMessage(null);
+
+    try {
+      // Snapshot local progress before auth so the transfer can't drop reviews.
+      transferSnapshotRef.current = useDeckStore.getState().getProgressDocument();
+      await signInWithPopup(auth, googleProvider);
+      // onAuthStateChanged + hydrateFromRemote finishes the merge/upload.
+    } catch (error) {
+      transferSnapshotRef.current = null;
+      setStatus(userRef.current ? "error" : "local");
+      setErrorMessage(getFirebaseAuthErrorMessage(error));
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
+
+  const signOut = useCallback(async () => {
+    const auth = getFirebaseAuth();
+    if (!auth) return;
+
+    setAuthBusy(true);
+    try {
+      await firebaseSignOut(auth);
+      setStatus("local");
+      setErrorMessage(null);
+    } catch (error) {
+      setStatus("error");
+      setErrorMessage(getFirebaseAuthErrorMessage(error));
+    } finally {
+      setAuthBusy(false);
+    }
   }, []);
 
   return (
-    <FirebaseSyncContext.Provider value={{ status, errorMessage }}>
+    <FirebaseSyncContext.Provider
+      value={{
+        status,
+        errorMessage,
+        user,
+        signInWithGoogle,
+        signOut,
+        authBusy,
+      }}
+    >
       {children}
     </FirebaseSyncContext.Provider>
   );
 }
 
-export function FirebaseSyncStatus() {
-  const { status, errorMessage } = useContext(FirebaseSyncContext);
+export function useFirebaseSync() {
+  return useContext(FirebaseSyncContext);
+}
+
+export function FirebaseAuthControls() {
+  const { status, errorMessage, user, signInWithGoogle, signOut, authBusy } =
+    useFirebaseSync();
 
   if (status === "disabled") {
     return null;
+  }
+
+  if (!user) {
+    return (
+      <div className="flex items-center gap-2">
+        <span
+          title={errorMessage ?? "Progress is saved on this device only"}
+          className={`hidden items-center gap-1.5 text-xs sm:inline-flex ${
+            errorMessage ? "text-rose-400" : "text-zinc-500"
+          }`}
+        >
+          <CloudOff className="h-3.5 w-3.5" />
+          Local only
+        </span>
+        <button
+          type="button"
+          disabled={authBusy}
+          onClick={() => void signInWithGoogle()}
+          className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-900 disabled:opacity-60"
+        >
+          {authBusy ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <LogIn className="h-3.5 w-3.5" />
+          )}
+          Sign in
+        </button>
+      </div>
+    );
   }
 
   const label =
@@ -196,27 +298,45 @@ export function FirebaseSyncStatus() {
       : status === "syncing"
         ? "Saving"
         : status === "synced"
-          ? "Cloud sync"
-          : "Sync error";
+          ? "Synced"
+          : status === "error"
+            ? "Sync error"
+            : "Signed in";
 
   const icon =
-    status === "connecting" || status === "syncing" ? (
+    status === "connecting" || status === "syncing" || authBusy ? (
       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-    ) : status === "synced" ? (
-      <Cloud className="h-3.5 w-3.5" />
-    ) : (
+    ) : status === "error" ? (
       <CloudOff className="h-3.5 w-3.5" />
+    ) : (
+      <Cloud className="h-3.5 w-3.5" />
     );
 
   return (
-    <span
-      title={errorMessage ?? label}
-      className={`inline-flex items-center gap-1.5 text-xs ${
-        status === "error" ? "text-rose-400" : "text-zinc-500"
-      }`}
-    >
-      {icon}
-      {label}
-    </span>
+    <div className="flex items-center gap-2">
+      <span
+        title={errorMessage ?? user.email ?? "Signed in"}
+        className={`hidden items-center gap-1.5 text-xs sm:inline-flex ${
+          status === "error" ? "text-rose-400" : "text-zinc-500"
+        }`}
+      >
+        {icon}
+        {label}
+      </span>
+      <button
+        type="button"
+        disabled={authBusy}
+        onClick={() => void signOut()}
+        className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-900 disabled:opacity-60"
+      >
+        <LogOut className="h-3.5 w-3.5" />
+        Sign out
+      </button>
+    </div>
   );
+}
+
+/** @deprecated Use FirebaseAuthControls */
+export function FirebaseSyncStatus() {
+  return <FirebaseAuthControls />;
 }

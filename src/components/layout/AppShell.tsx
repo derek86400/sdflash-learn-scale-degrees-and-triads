@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import {
+  FirebaseAuthControls,
   FirebaseSyncProvider,
-  FirebaseSyncStatus,
 } from "@/components/firebase/FirebaseSyncProvider";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -15,7 +15,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             SDFlash
           </Link>
           <div className="flex items-center gap-4 text-sm text-zinc-500">
-            <FirebaseSyncStatus />
+            <FirebaseAuthControls />
             <span className="hidden sm:inline">Triads · Scale Degrees · SRS</span>
           </div>
         </div>

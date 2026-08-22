@@ -12,16 +12,38 @@ export function getProgressTimestamp(cards: Record<string, SRSCard>): number {
   return timestamps.length > 0 ? Math.max(...timestamps) : 0;
 }
 
+function pickNewerCard(a: SRSCard | undefined, b: SRSCard | undefined): SRSCard {
+  if (!a) return b as SRSCard;
+  if (!b) return a;
+  return a.updatedAt >= b.updatedAt ? a : b;
+}
+
+function pickNewerSettings(a: AppSettings, b: AppSettings): AppSettings {
+  return (a.updatedAt ?? 0) >= (b.updatedAt ?? 0) ? a : b;
+}
+
+/** Merge local + remote progress card-by-card so signing in never drops reviews. */
 export function mergeProgressDocuments(
   local: UserProgressDocument,
   remote: UserProgressDocument
-): { winner: "local" | "remote"; document: UserProgressDocument } {
-  const localStamp = Math.max(local.updatedAt, getProgressTimestamp(local.cards));
-  const remoteStamp = Math.max(remote.updatedAt, getProgressTimestamp(remote.cards));
+): UserProgressDocument {
+  const cardIds = new Set([
+    ...Object.keys(local.cards),
+    ...Object.keys(remote.cards),
+  ]);
 
-  if (remoteStamp >= localStamp) {
-    return { winner: "remote", document: remote };
+  const cards: Record<string, SRSCard> = {};
+  for (const id of cardIds) {
+    cards[id] = pickNewerCard(local.cards[id], remote.cards[id]);
   }
 
-  return { winner: "local", document: local };
+  const settings = pickNewerSettings(local.settings, remote.settings);
+  const updatedAt = Math.max(
+    local.updatedAt,
+    remote.updatedAt,
+    getProgressTimestamp(cards),
+    settings.updatedAt ?? 0
+  );
+
+  return { cards, settings, updatedAt };
 }

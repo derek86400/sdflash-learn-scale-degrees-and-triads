@@ -13,12 +13,19 @@ An Anki-inspired spaced repetition flashcard app for music theory speed-drilling
 
 ## Firebase setup
 
-1. Create a Firebase project and enable **Anonymous** sign-in (Authentication → Sign-in method).
+1. Create a Firebase project and enable **Google** sign-in (Authentication → Sign-in method → Google).
 2. Create a Firestore database.
-3. Deploy rules from `firebase/firestore.rules` (users can only read/write their own progress).
+3. Paste rules from `firebase/firestore.rules` into Firestore → Rules → Publish.
 4. Copy `.env.example` to `.env.local` and fill in your web app config from Firebase console.
+5. Under Authentication → Settings → Authorized domains, keep `localhost` for local development.
 
-Without env vars, the app runs locally with LocalStorage only.
+Without env vars (or while signed out), the app saves progress in LocalStorage only.
+
+### Sign in & transfer progress
+
+- Use **Sign in** in the nav to sign in with Google.
+- Your on-device progress is merged into that Firebase account (card-by-card, newest wins).
+- After sign-in, reviews sync to the cloud. **Sign out** keeps local data on this device but stops cloud sync.
 
 ## Getting Started
 
