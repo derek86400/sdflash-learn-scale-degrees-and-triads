@@ -96,10 +96,9 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
       setStatus("synced");
       setErrorMessage(null);
     } catch (error) {
+      console.error("[sdflash] Sync failed", error);
       setStatus("error");
-      setErrorMessage(
-        error instanceof Error ? error.message : "Failed to sync with Firebase."
-      );
+      setErrorMessage(getFirebaseAuthErrorMessage(error));
     } finally {
       hydratingRef.current = false;
     }
@@ -133,10 +132,9 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
         setStatus("synced");
         setErrorMessage(null);
       } catch (error) {
+        console.error("[sdflash] Push failed", error);
         setStatus("error");
-        setErrorMessage(
-          error instanceof Error ? error.message : "Failed to save progress."
-        );
+        setErrorMessage(getFirebaseAuthErrorMessage(error));
       }
     }
 
@@ -265,29 +263,36 @@ export function FirebaseAuthControls() {
 
   if (!user) {
     return (
-      <div className="flex items-center gap-2">
-        <span
-          title={errorMessage ?? "Progress is saved on this device only"}
-          className={`hidden items-center gap-1.5 text-xs sm:inline-flex ${
-            errorMessage ? "text-rose-400" : "text-zinc-500"
-          }`}
-        >
-          <CloudOff className="h-3.5 w-3.5" />
-          Local only
-        </span>
-        <button
-          type="button"
-          disabled={authBusy}
-          onClick={() => void signInWithGoogle()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-900 disabled:opacity-60"
-        >
-          {authBusy ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <LogIn className="h-3.5 w-3.5" />
-          )}
-          Sign in
-        </button>
+      <div className="flex flex-col items-end gap-1">
+        <div className="flex items-center gap-2">
+          <span
+            title={errorMessage ?? "Progress is saved on this device only"}
+            className={`hidden items-center gap-1.5 text-xs sm:inline-flex ${
+              errorMessage ? "text-rose-400" : "text-zinc-500"
+            }`}
+          >
+            <CloudOff className="h-3.5 w-3.5" />
+            Local only
+          </span>
+          <button
+            type="button"
+            disabled={authBusy}
+            onClick={() => void signInWithGoogle()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-900 disabled:opacity-60"
+          >
+            {authBusy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <LogIn className="h-3.5 w-3.5" />
+            )}
+            Sign in
+          </button>
+        </div>
+        {errorMessage && (
+          <p className="max-w-xs text-right text-[11px] leading-snug text-rose-400">
+            {errorMessage}
+          </p>
+        )}
       </div>
     );
   }
@@ -313,25 +318,32 @@ export function FirebaseAuthControls() {
     );
 
   return (
-    <div className="flex items-center gap-2">
-      <span
-        title={errorMessage ?? user.email ?? "Signed in"}
-        className={`hidden items-center gap-1.5 text-xs sm:inline-flex ${
-          status === "error" ? "text-rose-400" : "text-zinc-500"
-        }`}
-      >
-        {icon}
-        {label}
-      </span>
-      <button
-        type="button"
-        disabled={authBusy}
-        onClick={() => void signOut()}
-        className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-900 disabled:opacity-60"
-      >
-        <LogOut className="h-3.5 w-3.5" />
-        Sign out
-      </button>
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex items-center gap-2">
+        <span
+          title={errorMessage ?? user.email ?? "Signed in"}
+          className={`hidden items-center gap-1.5 text-xs sm:inline-flex ${
+            status === "error" ? "text-rose-400" : "text-zinc-500"
+          }`}
+        >
+          {icon}
+          {label}
+        </span>
+        <button
+          type="button"
+          disabled={authBusy}
+          onClick={() => void signOut()}
+          className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-900 disabled:opacity-60"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          Sign out
+        </button>
+      </div>
+      {errorMessage && (
+        <p className="max-w-xs text-right text-[11px] leading-snug text-rose-400">
+          {errorMessage}
+        </p>
+      )}
     </div>
   );
 }

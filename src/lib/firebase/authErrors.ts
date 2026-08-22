@@ -17,12 +17,24 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
     "Invalid Firebase API key. Check NEXT_PUBLIC_FIREBASE_API_KEY in .env.local.",
 };
 
+const FIRESTORE_PERMISSION_HINT =
+  "Firestore blocked the write. Paste firebase/firestore.rules into Firestore → Rules and Publish. Data is stored at users/{yourUid}.";
+
 export function getFirebaseAuthErrorMessage(error: unknown): string {
   if (error instanceof FirebaseError) {
+    if (
+      error.code === "permission-denied" ||
+      error.message.toLowerCase().includes("permission")
+    ) {
+      return FIRESTORE_PERMISSION_HINT;
+    }
     return AUTH_ERROR_MESSAGES[error.code] ?? `${error.code}: ${error.message}`;
   }
 
   if (error instanceof Error) {
+    if (error.message.toLowerCase().includes("permission")) {
+      return FIRESTORE_PERMISSION_HINT;
+    }
     return error.message;
   }
 
