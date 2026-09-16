@@ -43,7 +43,7 @@ export function DeckList() {
         <h1 className="mt-2 text-xl font-bold leading-tight md:text-2xl">
           Triad and Scale Degree
         </h1>
-        <p className="mt-1.5 text-sm font-medium tracking-wide text-zinc-400">
+        <p className="mt-1.5 text-base font-bold tracking-wide text-zinc-300 md:text-lg">
           Spaced Repetition
         </p>
         <p className="mt-3 max-w-2xl text-zinc-400">
