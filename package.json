@@ -9,12 +9,14 @@
     "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "assets:generate": "node scripts/generate-android-assets.mjs",
     "build:mobile": "next build && npx cap sync android",
     "android:apk": "npm run build:mobile && cd android && JAVA_HOME=\"/Applications/Android Studio.app/Contents/jbr/Contents/Home\" PATH=\"$JAVA_HOME/bin:$PATH\" ANDROID_HOME=\"${ANDROID_HOME:-$HOME/Library/Android/sdk}\" ./gradlew clean assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.2",
     "@capacitor/core": "^8.5.2",
+    "@capacitor/splash-screen": "^8.0.2",
     "lucide-react": "^0.511.0",
     "next": "^15.3.2",
     "react": "^19.1.0",
@@ -24,6 +26,7 @@
   "devDependencies": {
     "@capacitor/cli": "^8.5.2",
     "@eslint/eslintrc": "^3.3.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/postcss": "^4.1.7",
     "@types/node": "^22.15.21",
     "@types/react": "^19.1.4",
