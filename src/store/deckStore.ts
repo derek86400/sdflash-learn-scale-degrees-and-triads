@@ -18,9 +18,6 @@ import {
   type ReviewStats,
   type SRSCard,
 } from "@/lib/srsEngine";
-import type { UserProgressDocument } from "@/lib/firebase/progressMerge";
-import { getProgressTimestamp } from "@/lib/firebase/progressMerge";
-
 export type ReviewMode = "input" | "selfGrade";
 
 export interface AppSettings {
@@ -49,11 +46,6 @@ interface DeckStore {
   revealAnswer: () => void;
   gradeCurrent: (rating: Rating) => void;
   setReviewMode: (mode: ReviewMode) => void;
-  applySyncedProgress: (
-    cards: Record<string, SRSCard>,
-    settings: AppSettings
-  ) => void;
-  getProgressDocument: () => UserProgressDocument;
   getCurrentContent: () => FlashcardContent | null;
   getCurrentCard: () => SRSCard | null;
 }
@@ -223,29 +215,6 @@ export const useDeckStore = create<DeckStore>()(
             updatedAt: Date.now(),
           },
         }));
-      },
-
-      applySyncedProgress: (cards, settings) => {
-        set({
-          cards: mergeStoredCards(cards),
-          settings: {
-            reviewMode: settings.reviewMode ?? DEFAULT_SETTINGS.reviewMode,
-            dailyNewLimit:
-              settings.dailyNewLimit ?? DEFAULT_SETTINGS.dailyNewLimit,
-          },
-        });
-      },
-
-      getProgressDocument: () => {
-        const { cards, settings } = get();
-        return {
-          cards,
-          settings,
-          updatedAt: Math.max(
-            getProgressTimestamp(cards),
-            settings.updatedAt ?? 0
-          ),
-        };
       },
 
       getCurrentContent: () => {
