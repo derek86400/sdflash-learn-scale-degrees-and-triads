@@ -4,8 +4,11 @@ An Anki-inspired spaced repetition flashcard app for music theory speed-drilling
 
 ## Features
 
-- **Triads**: Spell major, minor, diminished, and augmented triads with correct enharmonic spelling
+- **Triads/7ths**: Spell major, minor, augmented, and diminished triads, then four-note dominant and major 7ths. Each group unlocks after the previous one is learned
 - **Scale Degrees**: Identify diatonic degrees in major and minor keys
+- **Key Signatures**: Read signatures on a treble staff and name the accidental notes on those same lines and spaces
+- **Mode Formulas**: Identify and spell church-mode whole/half-step and scale-degree formulas
+- **Ledger Lines**: Name notes on ledger lines above and below the treble and bass staves
 - **SRS Engine**: SM-2-style scheduler with New, Learning, Review, and Relearning states
 - **Review Modes**: Self-grade or typed input with an interactive pitch keyboard
 - **Keyboard Shortcuts**: Space to reveal, 1–4 to grade
@@ -23,13 +26,14 @@ Open [http://localhost:3000](http://localhost:3000).
 ## Scripts
 
 - `npm run dev` — start development server
-- `npm run build` — production build
+- `npm run build` — production static export to `out/`
+- `npm start` — serve the exported `out/` folder (this app uses `output: "export"`, so `next start` cannot be used)
 - `npm run test` — run Vitest unit tests
 - `npm run lint` — ESLint
 
 ## Architecture
 
-- `src/lib/musicTheory.ts` — note parsing, triad spelling, scale degree generation
+- `src/lib/musicTheory.ts` — note parsing, triad spelling, scale degree, key signature, mode, and ledger-line generation
 - `src/lib/srsEngine.ts` — spaced repetition scheduling
 - `src/store/deckStore.ts` — Zustand store with persistence
 - `src/components/flashcard/` — review UI and pitch keyboard

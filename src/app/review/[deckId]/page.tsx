@@ -1,6 +1,13 @@
 import { ReviewSession } from "@/components/flashcard/ReviewSession";
 
-const DECK_IDS = ["triads", "scale-degrees", "main"] as const;
+const DECK_IDS = [
+  "triads",
+  "scale-degrees",
+  "key-signatures",
+  "mode-formulas",
+  "ledger-lines",
+  "main",
+] as const;
 
 export function generateStaticParams() {
   return DECK_IDS.map((deckId) => ({ deckId }));

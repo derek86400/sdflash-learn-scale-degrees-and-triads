@@ -24,7 +24,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <SDFlashLogo size="sm" withWordmark />
           </Link>
           <span className="hidden text-sm text-zinc-500 sm:inline">
-            Triads · Scale Degrees
+            Triads/7ths · Modes · Ledger Lines
           </span>
         </div>
       </nav>

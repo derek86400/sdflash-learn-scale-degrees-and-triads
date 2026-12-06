@@ -214,44 +214,105 @@ export function reviewCard(
   return appendLog(updated, rating, now);
 }
 
+export const DEFAULT_DAILY_NEW_LIMIT = 20;
+
 export function isDue(card: SRSCard, now = Date.now()): boolean {
   return card.due <= now;
 }
 
-export function getReviewStats(cards: SRSCard[], now = Date.now()): ReviewStats {
-  return cards.reduce<ReviewStats>(
-    (stats, card) => {
-      stats.total += 1;
-      if (card.state === "new") stats.new += 1;
-      if (card.state === "learning" || card.state === "relearning") stats.learning += 1;
-      if (card.state === "review") stats.review += 1;
-      if (isDue(card, now)) stats.due += 1;
-      return stats;
-    },
-    { new: 0, learning: 0, review: 0, due: 0, total: 0 }
+export function startOfLocalDay(now: number): number {
+  const date = new Date(now);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
+function introducedToday(card: SRSCard, now: number): boolean {
+  const firstReview = card.reviewLogs[0];
+  return firstReview != null && firstReview.timestamp >= startOfLocalDay(now);
+}
+
+export interface StudyQueueOptions {
+  now?: number;
+  dailyNewLimit?: number;
+  excludeId?: string | null;
+  compareNew?: (a: SRSCard, b: SRSCard) => number;
+}
+
+export function getStudyQueue(
+  cards: SRSCard[],
+  options: StudyQueueOptions = {}
+): SRSCard[] {
+  const now = options.now ?? Date.now();
+  const dailyNewLimit = options.dailyNewLimit ?? DEFAULT_DAILY_NEW_LIMIT;
+  const excludeId = options.excludeId ?? null;
+
+  const available = cards.filter((card) => card.id !== excludeId);
+  const remainingNew = Math.max(
+    0,
+    dailyNewLimit - available.filter((card) => introducedToday(card, now)).length
   );
+
+  const learningDue = available
+    .filter(
+      (card) =>
+        (card.state === "learning" || card.state === "relearning") &&
+        isDue(card, now)
+    )
+    .sort((a, b) => a.due - b.due);
+
+  const reviewDue = available
+    .filter((card) => card.state === "review" && isDue(card, now))
+    .sort((a, b) => a.due - b.due);
+
+  const newCards = available
+    .filter((card) => card.state === "new")
+    .sort((a, b) => {
+      const custom = options.compareNew?.(a, b) ?? 0;
+      if (custom !== 0) return custom;
+      return a.createdAt - b.createdAt || a.id.localeCompare(b.id);
+    })
+    .slice(0, remainingNew);
+
+  return [...learningDue, ...reviewDue, ...newCards];
 }
 
-export function sortCardsForReview(cards: SRSCard[], now = Date.now()): SRSCard[] {
-  const stateOrder: Record<CardState, number> = {
-    learning: 0,
-    relearning: 1,
-    review: 2,
-    new: 3,
+export function getReviewStats(
+  cards: SRSCard[],
+  now = Date.now(),
+  dailyNewLimit = DEFAULT_DAILY_NEW_LIMIT
+): ReviewStats {
+  const queue = getStudyQueue(cards, { now, dailyNewLimit });
+
+  return {
+    new: queue.filter((card) => card.state === "new").length,
+    learning: cards.filter(
+      (card) => card.state === "learning" || card.state === "relearning"
+    ).length,
+    review: queue.filter((card) => card.state === "review").length,
+    due: queue.length,
+    total: cards.length,
   };
-
-  return [...cards].sort((a, b) => {
-    const aDue = isDue(a, now) ? 0 : 1;
-    const bDue = isDue(b, now) ? 0 : 1;
-    if (aDue !== bDue) return aDue - bDue;
-    if (a.due !== b.due) return a.due - b.due;
-    return stateOrder[a.state] - stateOrder[b.state];
-  });
 }
 
-export function getNextCard(cards: SRSCard[], now = Date.now()): SRSCard | null {
-  const sorted = sortCardsForReview(cards, now);
-  return sorted.find((card) => isDue(card, now)) ?? sorted[0] ?? null;
+export function sortCardsForReview(
+  cards: SRSCard[],
+  now = Date.now(),
+  dailyNewLimit = DEFAULT_DAILY_NEW_LIMIT
+): SRSCard[] {
+  return getStudyQueue(cards, { now, dailyNewLimit });
+}
+
+export function getNextCard(
+  cards: SRSCard[],
+  now = Date.now(),
+  dailyNewLimit = DEFAULT_DAILY_NEW_LIMIT,
+  excludeId?: string | null,
+  compareNew?: (a: SRSCard, b: SRSCard) => number
+): SRSCard | null {
+  return (
+    getStudyQueue(cards, { now, dailyNewLimit, excludeId, compareNew })[0] ??
+    null
+  );
 }
 
 export function formatInterval(days: number): string {
@@ -270,12 +331,30 @@ export function formatInterval(days: number): string {
   return `${(days / 365).toFixed(1)}y`;
 }
 
+export function formatIntervalMs(ms: number): string {
+  if (ms <= 0) {
+    return "<1m";
+  }
+
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 60) {
+    return `${Math.max(1, minutes)}m`;
+  }
+
+  const hours = Math.round(ms / 3_600_000);
+  if (hours < 24) {
+    return `${hours}h`;
+  }
+
+  return formatInterval(Math.round(ms / daysToMs(1)));
+}
+
 export function previewIntervals(card: SRSCard): Record<Rating, string> {
   const now = Date.now();
   return {
-    1: formatInterval(reviewCard(card, 1, now).interval),
-    2: formatInterval(reviewCard(card, 2, now).interval),
-    3: formatInterval(reviewCard(card, 3, now).interval),
-    4: formatInterval(reviewCard(card, 4, now).interval),
+    1: formatIntervalMs(reviewCard(card, 1, now).due - now),
+    2: formatIntervalMs(reviewCard(card, 2, now).due - now),
+    3: formatIntervalMs(reviewCard(card, 3, now).due - now),
+    4: formatIntervalMs(reviewCard(card, 4, now).due - now),
   };
 }

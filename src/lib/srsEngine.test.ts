@@ -4,6 +4,7 @@ import {
   getNextCard,
   getReviewStats,
   isDue,
+  previewIntervals,
   reviewCard,
 } from "./srsEngine";
 
@@ -45,7 +46,8 @@ describe("srsEngine", () => {
     const stats = getReviewStats(cards, now);
     expect(stats.total).toBe(2);
     expect(stats.new).toBe(1);
-    expect(stats.review).toBe(1);
+    expect(stats.due).toBe(1);
+    expect(stats.review).toBe(0);
   });
 
   it("selects due cards first", () => {
@@ -53,5 +55,35 @@ describe("srsEngine", () => {
     const future = reviewCard(createSRSCard("2", "deck", "b", now), 4, now);
     const next = getNextCard([future, due], now);
     expect(next?.id).toBe("1");
+  });
+
+  it("does not serve cards that are not due yet", () => {
+    const future = reviewCard(createSRSCard("2", "deck", "b", now), 4, now);
+    expect(getNextCard([future], now)).toBeNull();
+  });
+
+  it("waits for learning steps instead of repeating immediately", () => {
+    let card = createSRSCard("1", "deck", "a", now);
+    card = reviewCard(card, 3, now);
+    expect(card.state).toBe("learning");
+    expect(getNextCard([card], now, 20, card.id)).toBeNull();
+    expect(getNextCard([card], now + 60_000)?.id).toBe("1");
+  });
+
+  it("previews learning intervals in minutes", () => {
+    const card = createSRSCard("1", "deck", "a", now);
+    const previews = previewIntervals(card);
+    expect(previews[1]).toBe("1m");
+    expect(previews[3]).toBe("1m");
+    expect(previews[4]).toBe("4d");
+  });
+
+  it("caps new cards by the daily limit", () => {
+    const cards = Array.from({ length: 5 }, (_, index) =>
+      createSRSCard(String(index), "deck", String(index), now + index)
+    );
+    expect(getNextCard(cards, now, 2)?.id).toBe("0");
+    expect(getReviewStats(cards, now, 2).new).toBe(2);
+    expect(getReviewStats(cards, now, 2).due).toBe(2);
   });
 });

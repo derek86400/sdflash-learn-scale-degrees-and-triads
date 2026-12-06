@@ -2,13 +2,18 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { BookOpen, Layers, Music2, Play } from "lucide-react";
+import { AlignJustify, BookOpen, Clock, Layers, Music2, Play, Repeat } from "lucide-react";
 import { SDFlashLogo } from "@/components/brand/SDFlashLogo";
+import { TrebleClefIcon } from "@/components/flashcard/KeySignatureStaff";
+import { formatStudyDuration, studyTimeForDay } from "@/lib/studyTime";
 import { useDeckStore, useStoreHydrated } from "@/store/deckStore";
 
 const deckIcons: Record<string, ReactNode> = {
   triads: <Music2 className="h-5 w-5" />,
   "scale-degrees": <Layers className="h-5 w-5" />,
+  "key-signatures": <TrebleClefIcon className="h-6 w-2.5" />,
+  "mode-formulas": <Repeat className="h-5 w-5" />,
+  "ledger-lines": <AlignJustify className="h-5 w-5" />,
   main: <BookOpen className="h-5 w-5" />,
 };
 
@@ -28,8 +33,10 @@ export function DeckList() {
   const getStats = useDeckStore((s) => s.getStats);
   const settings = useDeckStore((s) => s.settings);
   const setReviewMode = useDeckStore((s) => s.setReviewMode);
+  const studyTime = useDeckStore((s) => s.studyTime);
 
   const reviewMode = hydrated ? settings.reviewMode : DEFAULT_REVIEW_MODE;
+  const todayStudyMs = hydrated ? studyTimeForDay(studyTime) : 0;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
@@ -41,18 +48,27 @@ export function DeckList() {
           SDFlash
         </p>
         <h1 className="mt-2 text-xl font-bold leading-tight md:text-2xl">
-          Triad and Scale Degree
+          Music Theory Speed Drill
         </h1>
         <p className="mt-1.5 text-base font-bold tracking-wide text-zinc-300 md:text-lg">
           Spaced Repetition
         </p>
         <p className="mt-3 max-w-2xl text-zinc-400">
-          Speed-drill triads and scale degrees with Anki-style scheduling,
-          keyboard shortcuts, and strict note spelling.
+          Speed-drill triads and 7ths, scale degrees, key signatures, mode formulas,
+          and ledger lines with Anki-style scheduling and strict note spelling.
         </p>
       </header>
 
       <section className="mb-10 rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
+        <div className="mb-6 flex items-center gap-3 text-indigo-300">
+          <Clock className="h-5 w-5" />
+          <div>
+            <p className="text-sm uppercase tracking-widest">Studied today</p>
+            <p className="mt-1 font-mono text-3xl font-semibold text-white">
+              {formatStudyDuration(todayStudyMs)}
+            </p>
+          </div>
+        </div>
         <h2 className="text-lg font-semibold">Review Mode</h2>
         <div className="mt-4 flex flex-wrap gap-3">
           {(["selfGrade", "input"] as const).map((mode) => (
@@ -110,7 +126,7 @@ export function DeckList() {
                 className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-500 px-4 py-3 font-medium hover:bg-indigo-400"
               >
                 <Play className="h-4 w-4" />
-                Study Now
+                {hydrated && stats.due === 0 ? "Caught Up" : "Study Now"}
               </Link>
             </article>
           );

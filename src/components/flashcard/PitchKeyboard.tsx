@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FlashcardContent, ParsedNote } from "@/lib/musicTheory";
 import { formatNote } from "@/lib/musicTheory";
 
@@ -21,6 +21,10 @@ export function PitchKeyboard({
   disabled = false,
 }: PitchKeyboardProps) {
   const [activeSlot, setActiveSlot] = useState(0);
+
+  useEffect(() => {
+    setActiveSlot(0);
+  }, [slots]);
 
   const paddedValue = useMemo(() => {
     const next = [...value];
@@ -109,7 +113,12 @@ export function PitchKeyboard({
 }
 
 export function formatContentAnswer(content: FlashcardContent): string {
-  if (content.type === "triad") {
+  if (
+    content.type === "triad" ||
+    content.type === "keySignature" ||
+    content.type === "modeFormula" ||
+    content.type === "ledgerLine"
+  ) {
     return content.answerDisplay;
   }
   return content.answer;

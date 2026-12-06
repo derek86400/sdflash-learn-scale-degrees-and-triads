@@ -4,8 +4,13 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
+  chordIntroductionRank,
+  generateAllKeySignatureCards,
+  generateAllLedgerLineCards,
+  generateAllModeFormulaCards,
   generateAllScaleDegreeCards,
   generateAllTriadCards,
+  selectActiveChordCards,
   type FlashcardContent,
 } from "@/lib/musicTheory";
 import {
@@ -18,6 +23,12 @@ import {
   type ReviewStats,
   type SRSCard,
 } from "@/lib/srsEngine";
+import {
+  accumulateStudyTime,
+  createDailyStudyTime,
+  studyTimeForDay,
+  type DailyStudyTime,
+} from "@/lib/studyTime";
 export type ReviewMode = "input" | "selfGrade";
 
 export interface AppSettings {
@@ -40,12 +51,15 @@ interface DeckStore {
   content: Record<string, FlashcardContent>;
   settings: AppSettings;
   session: SessionState;
+  studyTime: DailyStudyTime;
   getStats: (deckId?: string) => ReviewStats;
   startSession: (deckId: string) => void;
   endSession: () => void;
   revealAnswer: () => void;
   gradeCurrent: (rating: Rating) => void;
   setReviewMode: (mode: ReviewMode) => void;
+  addStudyTime: (ms: number, now?: number) => void;
+  getTodayStudyMs: (now?: number) => number;
   getCurrentContent: () => FlashcardContent | null;
   getCurrentCard: () => SRSCard | null;
 }
@@ -55,9 +69,22 @@ const DEFAULT_SETTINGS: AppSettings = {
   dailyNewLimit: 20,
 };
 
+export function srsCardId(deckId: string, contentId: string): string {
+  return `${deckId}::${contentId}`;
+}
+
 function contentKey(content: FlashcardContent): string {
   if (content.type === "triad") {
     return `triad:${content.root.letter}${content.root.accidental}:${content.quality}`;
+  }
+  if (content.type === "keySignature") {
+    return `keysig:${content.promptKind}:${content.keyRoot.letter}${content.keyRoot.accidental}:${content.keyMode}`;
+  }
+  if (content.type === "modeFormula") {
+    return `mode:${content.promptKind}:${content.mode}`;
+  }
+  if (content.type === "ledgerLine") {
+    return `ledger:${content.clef}:${content.letter}${content.octave}`;
   }
   return `scale:${content.keyRoot.letter}${content.keyRoot.accidental}:${content.keyMode}:${content.degree}`;
 }
@@ -65,35 +92,74 @@ function contentKey(content: FlashcardContent): string {
 function buildInitialData() {
   const triadCards = generateAllTriadCards();
   const scaleCards = generateAllScaleDegreeCards();
-  const allContent = [...triadCards, ...scaleCards];
+  const keySignatureCards = generateAllKeySignatureCards();
+  const modeFormulaCards = generateAllModeFormulaCards();
+  const ledgerLineCards = generateAllLedgerLineCards();
+  const allContent = [
+    ...triadCards,
+    ...scaleCards,
+    ...keySignatureCards,
+    ...modeFormulaCards,
+    ...ledgerLineCards,
+  ];
 
   const content: Record<string, FlashcardContent> = {};
   const cards: Record<string, SRSCard> = {};
 
   for (const item of allContent) {
-    const key = contentKey(item);
-    content[key] = item;
-    cards[key] = createSRSCard(key, "main", key);
+    content[contentKey(item)] = item;
+  }
+
+  function registerDeck(deckId: string, items: FlashcardContent[]): string[] {
+    return items.map((item) => {
+      const key = contentKey(item);
+      const id = srsCardId(deckId, key);
+      cards[id] = createSRSCard(id, deckId, key);
+      return id;
+    });
   }
 
   const decks: Deck[] = [
     {
       id: "triads",
-      name: "Triads",
-      description: "Spell major, minor, diminished, and augmented triads.",
-      cardIds: triadCards.map((card) => contentKey(card)),
+      name: "Triads/7ths",
+      description:
+        "Spell major, then minor, augmented, and diminished triads, then dominant and major 7ths. Each group unlocks after the previous one is learned.",
+      cardIds: registerDeck("triads", triadCards),
     },
     {
       id: "scale-degrees",
       name: "Scale Degrees",
       description: "Identify diatonic scale degrees in major and minor keys.",
-      cardIds: scaleCards.map((card) => contentKey(card)),
+      cardIds: registerDeck("scale-degrees", scaleCards),
+    },
+    {
+      id: "key-signatures",
+      name: "Key Signatures",
+      description:
+        "Read key signatures on the staff and name the accidental notes.",
+      cardIds: registerDeck("key-signatures", keySignatureCards),
+    },
+    {
+      id: "mode-formulas",
+      name: "Mode Formulas",
+      description:
+        "Name church modes from whole/half-step and scale-degree formulas.",
+      cardIds: registerDeck("mode-formulas", modeFormulaCards),
+    },
+    {
+      id: "ledger-lines",
+      name: "Ledger Lines",
+      description:
+        "Identify notes on ledger lines above and below the treble and bass staves.",
+      cardIds: registerDeck("ledger-lines", ledgerLineCards),
     },
     {
       id: "main",
       name: "Combined Drill",
-      description: "Mixed triads and scale degree practice.",
-      cardIds: allContent.map((card) => contentKey(card)),
+      description:
+        "Mixed triads and 7ths, scale degrees, key signatures, modes, and ledger lines.",
+      cardIds: registerDeck("main", allContent),
     },
   ];
 
@@ -102,15 +168,35 @@ function buildInitialData() {
 
 const seed = buildInitialData();
 
+function compareChordIntroduction(a: SRSCard, b: SRSCard): number {
+  const aRank = seed.content[a.contentId]
+    ? chordIntroductionRank(seed.content[a.contentId])
+    : null;
+  const bRank = seed.content[b.contentId]
+    ? chordIntroductionRank(seed.content[b.contentId])
+    : null;
+  if (aRank == null || bRank == null) return 0;
+  return aRank - bRank;
+}
+
+function cardsReadyToStudy(cards: SRSCard[]): SRSCard[] {
+  return selectActiveChordCards(cards, seed.content);
+}
+
 export function mergeStoredCards(
   savedCards: Record<string, SRSCard> | undefined
 ): Record<string, SRSCard> {
-  const mergedCards = { ...seed.cards, ...(savedCards ?? {}) };
+  const saved = savedCards ?? {};
+  const mergedCards: Record<string, SRSCard> = {};
 
-  for (const key of Object.keys(seed.content)) {
-    if (!mergedCards[key]) {
-      mergedCards[key] = seed.cards[key];
-    }
+  for (const [id, seedCard] of Object.entries(seed.cards)) {
+    const source = saved[id] ?? saved[seedCard.contentId] ?? seedCard;
+    mergedCards[id] = {
+      ...source,
+      id,
+      deckId: seedCard.deckId,
+      contentId: seedCard.contentId,
+    };
   }
 
   return mergedCards;
@@ -123,6 +209,7 @@ export const useDeckStore = create<DeckStore>()(
       cards: seed.cards,
       content: seed.content,
       settings: DEFAULT_SETTINGS,
+      studyTime: createDailyStudyTime(),
       session: {
         activeDeckId: null,
         currentCardId: null,
@@ -138,7 +225,12 @@ export const useDeckStore = create<DeckStore>()(
             ? state.decks.find((deck) => deck.id === deckId)?.cardIds ?? []
             : Object.keys(state.cards);
         const deckCards = ids.map((id) => state.cards[id]).filter(Boolean);
-        return getReviewStats(deckCards);
+        const stats = getReviewStats(
+          cardsReadyToStudy(deckCards),
+          Date.now(),
+          state.settings.dailyNewLimit
+        );
+        return { ...stats, total: deckCards.length };
       },
 
       startSession: (deckId) => {
@@ -146,10 +238,16 @@ export const useDeckStore = create<DeckStore>()(
         const deck = state.decks.find((item) => item.id === deckId);
         if (!deck) return;
 
-        const deckCards = deck.cardIds
-          .map((id) => state.cards[id])
-          .filter(Boolean);
-        const next = getNextCard(deckCards);
+        const deckCards = cardsReadyToStudy(
+          deck.cardIds.map((id) => state.cards[id]).filter(Boolean)
+        );
+        const next = getNextCard(
+          deckCards,
+          Date.now(),
+          state.settings.dailyNewLimit,
+          null,
+          compareChordIntroduction
+        );
 
         set({
           session: {
@@ -190,11 +288,19 @@ export const useDeckStore = create<DeckStore>()(
 
         const updated = reviewCard(current, rating);
         const deck = state.decks.find((item) => item.id === activeDeckId);
-        const deckCards = (deck?.cardIds ?? [])
-          .map((id) => (id === currentCardId ? updated : state.cards[id]))
-          .filter(Boolean);
+        const deckCards = cardsReadyToStudy(
+          (deck?.cardIds ?? [])
+            .map((id) => (id === currentCardId ? updated : state.cards[id]))
+            .filter(Boolean)
+        );
 
-        const next = getNextCard(deckCards);
+        const next = getNextCard(
+          deckCards,
+          Date.now(),
+          state.settings.dailyNewLimit,
+          currentCardId,
+          compareChordIntroduction
+        );
 
         set({
           cards: { ...state.cards, [currentCardId]: updated },
@@ -217,10 +323,20 @@ export const useDeckStore = create<DeckStore>()(
         }));
       },
 
+      addStudyTime: (ms, now = Date.now()) => {
+        set((state) => ({
+          studyTime: accumulateStudyTime(state.studyTime, ms, now),
+        }));
+      },
+
+      getTodayStudyMs: (now = Date.now()) => {
+        return studyTimeForDay(get().studyTime, now);
+      },
+
       getCurrentContent: () => {
         const state = get();
-        const id = state.session.currentCardId;
-        return id ? state.content[id] ?? null : null;
+        const card = get().getCurrentCard();
+        return card ? state.content[card.contentId] ?? null : null;
       },
 
       getCurrentCard: () => {
@@ -234,6 +350,7 @@ export const useDeckStore = create<DeckStore>()(
       partialize: (state) => ({
         cards: state.cards,
         settings: state.settings,
+        studyTime: state.studyTime,
       }),
       merge: (persisted, current) => {
         const saved = persisted as Partial<DeckStore> | undefined;
@@ -245,6 +362,7 @@ export const useDeckStore = create<DeckStore>()(
           content: seed.content,
           cards: mergeStoredCards(saved?.cards),
           settings: { ...DEFAULT_SETTINGS, ...(saved?.settings ?? {}) },
+          studyTime: saved?.studyTime ?? current.studyTime,
           session: current.session,
         };
       },

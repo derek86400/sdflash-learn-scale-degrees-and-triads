@@ -1,6 +1,12 @@
 export type Letter = "C" | "D" | "E" | "F" | "G" | "A" | "B";
 export type Accidental = "bb" | "b" | "" | "#" | "##";
-export type TriadQuality = "Major" | "Minor" | "Diminished" | "Augmented";
+export type TriadQuality =
+  | "Major"
+  | "Minor"
+  | "Augmented"
+  | "Diminished"
+  | "Dominant7"
+  | "Major7";
 export type KeyMode = "Major" | "Minor";
 
 export interface ParsedNote {
@@ -27,7 +33,74 @@ export interface ScaleDegreeCard {
   answer: string;
 }
 
-export type FlashcardContent = TriadCard | ScaleDegreeCard;
+export type KeySignatureKind = "sharp" | "flat" | "natural";
+export type KeySignaturePromptKind = "identify" | "spell";
+
+export interface KeySignatureInfo {
+  type: KeySignatureKind;
+  count: number;
+  notes: ParsedNote[];
+}
+
+export interface KeySignatureCard {
+  type: "keySignature";
+  promptKind: KeySignaturePromptKind;
+  keyRoot: ParsedNote;
+  keyMode: KeyMode;
+  prompt: string;
+  answer: string[];
+  answerDisplay: string;
+  signature: KeySignatureInfo;
+  relativeKey: ParsedNote;
+  relativeMode: KeyMode;
+}
+
+export type ChurchMode =
+  | "Ionian"
+  | "Dorian"
+  | "Phrygian"
+  | "Lydian"
+  | "Mixolydian"
+  | "Aeolian"
+  | "Locrian";
+
+export type ModeFormulaPromptKind =
+  | "identifySteps"
+  | "identifyDegrees"
+  | "spellSteps"
+  | "spellDegrees";
+
+export interface ModeFormulaCard {
+  type: "modeFormula";
+  mode: ChurchMode;
+  promptKind: ModeFormulaPromptKind;
+  prompt: string;
+  answer: string;
+  answerDisplay: string;
+  steps: string[];
+  degrees: string[];
+  majorDegree: number;
+}
+
+export type StaffClef = "treble" | "bass";
+
+export interface LedgerLineCard {
+  type: "ledgerLine";
+  clef: StaffClef;
+  letter: Letter;
+  octave: number;
+  staffStep: number;
+  prompt: string;
+  answer: string;
+  answerDisplay: string;
+}
+
+export type FlashcardContent =
+  | TriadCard
+  | ScaleDegreeCard
+  | KeySignatureCard
+  | ModeFormulaCard
+  | LedgerLineCard;
 
 const LETTERS: Letter[] = ["C", "D", "E", "F", "G", "A", "B"];
 
@@ -49,11 +122,13 @@ const ACCIDENTAL_OFFSET: Record<Accidental, number> = {
   "##": 2,
 };
 
-const TRIAD_INTERVALS: Record<TriadQuality, [number, number]> = {
+const TRIAD_INTERVALS: Record<TriadQuality, number[]> = {
   Major: [4, 3],
   Minor: [3, 4],
-  Diminished: [3, 3],
   Augmented: [4, 4],
+  Diminished: [3, 3],
+  Dominant7: [4, 3, 3],
+  Major7: [4, 3, 4],
 };
 
 const MAJOR_KEY_SIGNATURES: Record<number, Accidental[]> = {
@@ -89,16 +164,69 @@ const ROOTS: ParsedNote[] = [
   parseNote("B"),
 ];
 
-const TRIAD_QUALITIES: TriadQuality[] = [
+export const CHORD_STAGE_ORDER: TriadQuality[] = [
   "Major",
   "Minor",
-  "Diminished",
   "Augmented",
+  "Diminished",
+  "Dominant7",
+  "Major7",
 ];
+
+const TRIAD_QUALITIES: TriadQuality[] = CHORD_STAGE_ORDER;
+
+export function chordQualityLabel(quality: TriadQuality): string {
+  if (quality === "Dominant7") return "Dominant 7";
+  if (quality === "Major7") return "Major 7";
+  return quality;
+}
+
+export function isSeventhChord(quality: TriadQuality): boolean {
+  return quality === "Dominant7" || quality === "Major7";
+}
 
 const KEY_ROOTS: ParsedNote[] = ROOTS;
 const KEY_MODES: KeyMode[] = ["Major", "Minor"];
 const SCALE_DEGREES = [1, 2, 3, 4, 5, 6, 7] as const;
+
+const SHARP_ORDER = ["F#", "C#", "G#", "D#", "A#", "E#", "B#"] as const;
+const FLAT_ORDER = ["Bb", "Eb", "Ab", "Db", "Gb", "Cb", "Fb"] as const;
+
+const KEY_SIGNATURE_MAJORS = [
+  "C",
+  "G",
+  "D",
+  "A",
+  "E",
+  "B",
+  "F#",
+  "C#",
+  "F",
+  "Bb",
+  "Eb",
+  "Ab",
+  "Db",
+  "Gb",
+  "Cb",
+] as const;
+
+const KEY_SIGNATURE_MINORS = [
+  "A",
+  "E",
+  "B",
+  "F#",
+  "C#",
+  "G#",
+  "D#",
+  "A#",
+  "D",
+  "G",
+  "C",
+  "F",
+  "Bb",
+  "Eb",
+  "Ab",
+] as const;
 
 export function parseNote(input: string): ParsedNote {
   const trimmed = input.trim();
@@ -117,6 +245,18 @@ export function parseNote(input: string): ParsedNote {
 
 export function formatNote(note: ParsedNote): string {
   return `${note.letter}${note.accidental}`;
+}
+
+const ACCIDENTAL_SYMBOLS: Record<Accidental, string> = {
+  bb: "♭♭",
+  b: "♭",
+  "": "",
+  "#": "♯",
+  "##": "♯♯",
+};
+
+export function formatNotePretty(note: ParsedNote): string {
+  return `${note.letter}${ACCIDENTAL_SYMBOLS[note.accidental]}`;
 }
 
 export function normalizeNoteInput(input: string): string {
@@ -217,20 +357,16 @@ function spellPitchClass(
 export function spellTriad(rootInput: string, quality: TriadQuality): ParsedNote[] {
   const root = parseNote(rootInput);
   const preferFlats = preferFlatsForRoot(root);
-  const [thirdInterval, fifthInterval] = TRIAD_INTERVALS[quality];
+  const notes: ParsedNote[] = [root];
+  let semitone = root.semitone;
 
-  const rootLetterIndex = letterIndex(root.letter);
-  const thirdLetter = letterAt(rootLetterIndex + 2);
-  const fifthLetter = letterAt(rootLetterIndex + 4);
+  TRIAD_INTERVALS[quality].forEach((interval, index) => {
+    semitone = (semitone + interval) % 12;
+    const letter = letterAt(letterIndex(root.letter) + (index + 1) * 2);
+    notes.push(spellPitchClass(letter, semitone, preferFlats));
+  });
 
-  const thirdSemitone = (root.semitone + thirdInterval) % 12;
-  const fifthSemitone = (root.semitone + thirdInterval + fifthInterval) % 12;
-
-  return [
-    root,
-    spellPitchClass(thirdLetter, thirdSemitone, preferFlats),
-    spellPitchClass(fifthLetter, fifthSemitone, preferFlats),
-  ];
+  return notes;
 }
 
 function getKeySignature(root: ParsedNote, mode: KeyMode): Accidental[] {
@@ -239,11 +375,56 @@ function getKeySignature(root: ParsedNote, mode: KeyMode): Accidental[] {
   return MAJOR_KEY_SIGNATURES[signatureIndex] ?? [];
 }
 
+export function getKeySignatureInfo(
+  rootInput: string,
+  mode: KeyMode
+): KeySignatureInfo {
+  const root = parseNote(rootInput);
+  const majorRoot = mode === "Major" ? root : relativeMajor(root);
+  const index = majorKeySignatureIndex(majorRoot);
+
+  if (index > 0) {
+    return {
+      type: "sharp",
+      count: index,
+      notes: SHARP_ORDER.slice(0, index).map(parseNote),
+    };
+  }
+
+  if (index < 0) {
+    return {
+      type: "flat",
+      count: -index,
+      notes: FLAT_ORDER.slice(0, -index).map(parseNote),
+    };
+  }
+
+  return { type: "natural", count: 0, notes: [] };
+}
+
 function relativeMajor(minorRoot: ParsedNote): ParsedNote {
   const majorLetter = letterAt(letterIndex(minorRoot.letter) + 2);
   const targetSemitone = (minorRoot.semitone + 3) % 12;
   const preferFlats = preferFlatsForRoot(minorRoot);
   return spellPitchClass(majorLetter, targetSemitone, preferFlats);
+}
+
+function relativeMinor(majorRoot: ParsedNote): ParsedNote {
+  const minorLetter = letterAt(letterIndex(majorRoot.letter) + 5);
+  const targetSemitone = (majorRoot.semitone + 9) % 12;
+  const preferFlats = preferFlatsForRoot(majorRoot);
+  return spellPitchClass(minorLetter, targetSemitone, preferFlats);
+}
+
+export function getRelativeKey(
+  rootInput: string,
+  mode: KeyMode
+): { root: ParsedNote; mode: KeyMode } {
+  const root = parseNote(rootInput);
+  if (mode === "Major") {
+    return { root: relativeMinor(root), mode: "Minor" };
+  }
+  return { root: relativeMajor(root), mode: "Major" };
 }
 
 function majorKeySignatureIndex(root: ParsedNote): number {
@@ -316,7 +497,7 @@ export function generateTriadCard(
     type: "triad",
     root,
     quality,
-    prompt: `Spell ${formatNote(root)} ${quality}`,
+    prompt: `Spell ${formatNote(root)} ${chordQualityLabel(quality)}`,
     answer,
     answerDisplay: answer.join(" "),
   };
@@ -342,12 +523,64 @@ export function generateScaleDegreeCard(
 
 export function generateAllTriadCards(): TriadCard[] {
   const cards: TriadCard[] = [];
-  for (const root of ROOTS) {
-    for (const quality of TRIAD_QUALITIES) {
+  for (const quality of TRIAD_QUALITIES) {
+    for (const root of ROOTS) {
       cards.push(generateTriadCard(formatNote(root), quality));
     }
   }
   return cards;
+}
+
+export function chordIntroductionRank(content: FlashcardContent): number | null {
+  if (content.type !== "triad") return null;
+  const stage = CHORD_STAGE_ORDER.indexOf(content.quality);
+  const root = ROOTS.findIndex(
+    (note) =>
+      note.letter === content.root.letter &&
+      note.accidental === content.root.accidental
+  );
+  return stage * 100 + Math.max(root, 0);
+}
+
+function chordStageLearned(state: string): boolean {
+  return state === "review" || state === "relearning";
+}
+
+export function selectActiveChordCards<T extends { contentId: string; state: string }>(
+  cards: T[],
+  contentById: Record<string, FlashcardContent>
+): T[] {
+  const byStage = new Map<number, T[]>();
+
+  for (const card of cards) {
+    const content = contentById[card.contentId];
+    if (content?.type !== "triad") continue;
+    const stage = CHORD_STAGE_ORDER.indexOf(content.quality);
+    const group = byStage.get(stage) ?? [];
+    group.push(card);
+    byStage.set(stage, group);
+  }
+
+  if (byStage.size === 0) return cards;
+
+  let unlockedThrough = -1;
+  for (let stage = 0; stage < CHORD_STAGE_ORDER.length; stage++) {
+    const group = byStage.get(stage);
+    if (!group || group.length === 0) {
+      unlockedThrough = stage;
+      continue;
+    }
+    if (!group.every((card) => chordStageLearned(card.state))) break;
+    unlockedThrough = stage;
+  }
+
+  const allowedStage = unlockedThrough + 1;
+
+  return cards.filter((card) => {
+    const content = contentById[card.contentId];
+    if (content?.type !== "triad") return true;
+    return CHORD_STAGE_ORDER.indexOf(content.quality) <= allowedStage;
+  });
 }
 
 export function generateAllScaleDegreeCards(): ScaleDegreeCard[] {
@@ -359,6 +592,245 @@ export function generateAllScaleDegreeCards(): ScaleDegreeCard[] {
       }
     }
   }
+  return cards;
+}
+
+function formatAccidentalsDisplay(signature: KeySignatureInfo): string {
+  if (signature.notes.length === 0) {
+    return "no sharps or flats";
+  }
+  return signature.notes.map(formatNotePretty).join(" ");
+}
+
+export function generateKeySignatureCard(
+  keyRootInput: string,
+  mode: KeyMode,
+  promptKind: KeySignaturePromptKind
+): KeySignatureCard {
+  const keyRoot = parseNote(keyRootInput);
+  const signature = getKeySignatureInfo(keyRootInput, mode);
+  const relative = getRelativeKey(keyRootInput, mode);
+  const keyName = `${formatNotePretty(keyRoot)} ${mode}`;
+  const accidentalsDisplay = formatAccidentalsDisplay(signature);
+
+  if (promptKind === "identify") {
+    const relativeName = `${formatNotePretty(relative.root)} ${relative.mode}`;
+    return {
+      type: "keySignature",
+      promptKind,
+      keyRoot,
+      keyMode: mode,
+      prompt: `What ${mode.toLowerCase()} key is this?`,
+      answer: [formatNote(keyRoot)],
+      answerDisplay: `${keyName} / ${relativeName} · ${accidentalsDisplay}`,
+      signature,
+      relativeKey: relative.root,
+      relativeMode: relative.mode,
+    };
+  }
+
+  return {
+    type: "keySignature",
+    promptKind,
+    keyRoot,
+    keyMode: mode,
+    prompt: `Which notes are accidentals in ${keyName}?`,
+    answer: signature.notes.map(formatNote),
+    answerDisplay: `${keyName} · ${accidentalsDisplay}`,
+    signature,
+    relativeKey: relative.root,
+    relativeMode: relative.mode,
+  };
+}
+
+const CHURCH_MODES: ChurchMode[] = [
+  "Ionian",
+  "Dorian",
+  "Phrygian",
+  "Lydian",
+  "Mixolydian",
+  "Aeolian",
+  "Locrian",
+];
+
+const MODE_FORMULAS: Record<
+  ChurchMode,
+  { steps: string[]; degrees: string[]; majorDegree: number }
+> = {
+  Ionian: {
+    steps: ["W", "W", "H", "W", "W", "W", "H"],
+    degrees: ["1", "2", "3", "4", "5", "6", "7"],
+    majorDegree: 1,
+  },
+  Dorian: {
+    steps: ["W", "H", "W", "W", "W", "H", "W"],
+    degrees: ["1", "2", "♭3", "4", "5", "6", "♭7"],
+    majorDegree: 2,
+  },
+  Phrygian: {
+    steps: ["H", "W", "W", "W", "H", "W", "W"],
+    degrees: ["1", "♭2", "♭3", "4", "5", "♭6", "♭7"],
+    majorDegree: 3,
+  },
+  Lydian: {
+    steps: ["W", "W", "W", "H", "W", "W", "H"],
+    degrees: ["1", "2", "3", "♯4", "5", "6", "7"],
+    majorDegree: 4,
+  },
+  Mixolydian: {
+    steps: ["W", "W", "H", "W", "W", "H", "W"],
+    degrees: ["1", "2", "3", "4", "5", "6", "♭7"],
+    majorDegree: 5,
+  },
+  Aeolian: {
+    steps: ["W", "H", "W", "W", "H", "W", "W"],
+    degrees: ["1", "2", "♭3", "4", "5", "♭6", "♭7"],
+    majorDegree: 6,
+  },
+  Locrian: {
+    steps: ["H", "W", "W", "H", "W", "W", "W"],
+    degrees: ["1", "♭2", "♭3", "4", "♭5", "♭6", "♭7"],
+    majorDegree: 7,
+  },
+};
+
+function formatSteps(steps: string[]): string {
+  return steps.join(" ");
+}
+
+function formatDegrees(degrees: string[]): string {
+  return degrees.join(" ");
+}
+
+function modeAnswerDisplay(mode: ChurchMode): string {
+  const formula = MODE_FORMULAS[mode];
+  return `${mode} · ${formatSteps(formula.steps)} · ${formatDegrees(formula.degrees)}`;
+}
+
+export function generateModeFormulaCard(
+  mode: ChurchMode,
+  promptKind: ModeFormulaPromptKind
+): ModeFormulaCard {
+  const formula = MODE_FORMULAS[mode];
+  const steps = formatSteps(formula.steps);
+  const degrees = formatDegrees(formula.degrees);
+  const answerDisplay = modeAnswerDisplay(mode);
+
+  if (promptKind === "identifySteps") {
+    return {
+      type: "modeFormula",
+      mode,
+      promptKind,
+      prompt: `Which mode has the formula ${steps}?`,
+      answer: mode,
+      answerDisplay,
+      steps: formula.steps,
+      degrees: formula.degrees,
+      majorDegree: formula.majorDegree,
+    };
+  }
+
+  if (promptKind === "identifyDegrees") {
+    return {
+      type: "modeFormula",
+      mode,
+      promptKind,
+      prompt: `Which mode has the formula ${degrees}?`,
+      answer: mode,
+      answerDisplay,
+      steps: formula.steps,
+      degrees: formula.degrees,
+      majorDegree: formula.majorDegree,
+    };
+  }
+
+  if (promptKind === "spellSteps") {
+    return {
+      type: "modeFormula",
+      mode,
+      promptKind,
+      prompt: `What is the whole/half-step formula for ${mode}?`,
+      answer: steps,
+      answerDisplay,
+      steps: formula.steps,
+      degrees: formula.degrees,
+      majorDegree: formula.majorDegree,
+    };
+  }
+
+  return {
+    type: "modeFormula",
+    mode,
+    promptKind,
+    prompt: `What is the scale-degree formula for ${mode}?`,
+    answer: degrees,
+    answerDisplay,
+    steps: formula.steps,
+    degrees: formula.degrees,
+    majorDegree: formula.majorDegree,
+  };
+}
+
+export function generateAllModeFormulaCards(): ModeFormulaCard[] {
+  const kinds: ModeFormulaPromptKind[] = [
+    "identifySteps",
+    "identifyDegrees",
+    "spellSteps",
+    "spellDegrees",
+  ];
+  return CHURCH_MODES.flatMap((mode) =>
+    kinds.map((kind) => generateModeFormulaCard(mode, kind))
+  );
+}
+
+function letterAndOctaveFromStep(step: number): { letter: Letter; octave: number } {
+  const letter = LETTERS[((step % 7) + 7) % 7];
+  const octave = 4 + Math.floor(step / 7);
+  return { letter, octave };
+}
+
+const TREBLE_LEDGER_STEPS = [-4, -3, -2, -1, 0, 1, 11, 12, 13, 14, 15, 16];
+const BASS_LEDGER_STEPS = [-14, -13, -12, -11, -1, 0, 1, 2];
+
+function generateLedgerLineCard(
+  clef: StaffClef,
+  staffStep: number
+): LedgerLineCard {
+  const { letter, octave } = letterAndOctaveFromStep(staffStep);
+  const name = `${letter}${octave}`;
+  const middleC = name === "C4" ? " · middle C" : "";
+
+  return {
+    type: "ledgerLine",
+    clef,
+    letter,
+    octave,
+    staffStep,
+    prompt: `What note is this?`,
+    answer: name,
+    answerDisplay: `${name}${middleC}`,
+  };
+}
+
+export function generateAllLedgerLineCards(): LedgerLineCard[] {
+  return [
+    ...TREBLE_LEDGER_STEPS.map((step) => generateLedgerLineCard("treble", step)),
+    ...BASS_LEDGER_STEPS.map((step) => generateLedgerLineCard("bass", step)),
+  ];
+}
+
+export function generateAllKeySignatureCards(): KeySignatureCard[] {
+  const cards: KeySignatureCard[] = [];
+  const keys: Array<{ root: string; mode: KeyMode }> = [
+    ...KEY_SIGNATURE_MAJORS.map((root) => ({ root, mode: "Major" as const })),
+    ...KEY_SIGNATURE_MINORS.map((root) => ({ root, mode: "Minor" as const })),
+  ];
+
+  for (const { root, mode } of keys) {
+    cards.push(generateKeySignatureCard(root, mode, "identify"));
+    cards.push(generateKeySignatureCard(root, mode, "spell"));
+  }
+
   return cards;
 }
 
@@ -383,6 +855,39 @@ export function validateFlashcardAnswer(
     return validateTriadAnswer(userNotes, content.answer);
   }
 
+  if (content.type === "keySignature") {
+    if (content.promptKind === "spell") {
+      if (content.answer.length === 0) {
+        return userNotes.every((note) => !note.trim());
+      }
+      return validateTriadAnswer(userNotes, content.answer);
+    }
+
+    const userAnswer = userNotes[0] ?? "";
+    if (!userAnswer.trim()) {
+      return false;
+    }
+    return notesMatch(userAnswer, content.answer[0] ?? "");
+  }
+
+  if (content.type === "modeFormula") {
+    const userAnswer = userNotes[0] ?? "";
+    if (!userAnswer.trim()) {
+      return false;
+    }
+    return (
+      normalizeFormula(userAnswer) === normalizeFormula(content.answer)
+    );
+  }
+
+  if (content.type === "ledgerLine") {
+    const userAnswer = userNotes[0] ?? "";
+    if (!userAnswer.trim()) {
+      return false;
+    }
+    return userAnswer.replace(/\s+/g, "").toUpperCase() === content.answer;
+  }
+
   const userAnswer = userNotes[0] ?? "";
   if (!userAnswer.trim()) {
     return false;
@@ -391,8 +896,27 @@ export function validateFlashcardAnswer(
   return noteNamesMatch(userAnswer, content.answer);
 }
 
+function normalizeFormula(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/[–—]/g, " ")
+    .replace(/b(?=\d)/g, "♭")
+    .replace(/#/g, "♯")
+    .replace(/\s+/g, " ");
+}
+
 export function getPitchClasses(notes: ParsedNote[]): number[] {
   return notes.map((note) => note.semitone);
 }
 
-export { ROOTS, TRIAD_QUALITIES, KEY_ROOTS, KEY_MODES, SCALE_DEGREES };
+export {
+  ROOTS,
+  TRIAD_QUALITIES,
+  KEY_ROOTS,
+  KEY_MODES,
+  SCALE_DEGREES,
+  KEY_SIGNATURE_MAJORS,
+  KEY_SIGNATURE_MINORS,
+  CHURCH_MODES,
+};
