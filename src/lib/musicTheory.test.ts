@@ -49,7 +49,23 @@ describe("spellTriad", () => {
 
   it("spells Ab Diminished with flats", () => {
     const triad = spellTriad("Ab", "Diminished");
-    expect(triad.map(formatNote)).toEqual(["Ab", "Cb", "Ebb"]);
+    expect(triad.map(formatNote)).toEqual(["Ab", "B", "Ebb"]);
+  });
+
+  it("respells E#, B#, Fb, and Cb as F, C, E, and B", () => {
+    expect(spellTriad("C#", "Major").map(formatNote)).toEqual(["C#", "F", "G#"]);
+    expect(spellTriad("E", "Augmented").map(formatNote)).toEqual(["E", "G#", "C"]);
+    expect(spellTriad("Ab", "Minor").map(formatNote)).toEqual(["Ab", "B", "Eb"]);
+    expect(spellTriad("Bb", "Diminished").map(formatNote)).toEqual([
+      "Bb",
+      "Db",
+      "E",
+    ]);
+    expect(formatNote(getScaleDegree("C#", "Major", 3))).toBe("F");
+    expect(formatNote(getScaleDegree("C#", "Major", 7))).toBe("C");
+    expect(formatNote(getScaleDegree("F#", "Major", 7))).toBe("F");
+    expect(formatNote(getScaleDegree("Eb", "Minor", 6))).toBe("B");
+    expect(formatNote(getScaleDegree("Ab", "Minor", 6))).toBe("E");
   });
 
   it("spells B Augmented", () => {
@@ -84,9 +100,9 @@ describe("spellTriad", () => {
     ]);
     expect(spellTriad("C#", "Major7").map(formatNote)).toEqual([
       "C#",
-      "E#",
+      "F",
       "G#",
-      "B#",
+      "C",
     ]);
   });
 
@@ -281,6 +297,15 @@ describe("key signatures", () => {
       "Ab",
       "Db",
     ]);
+  });
+
+  it("shows E#, B#, Fb, and Cb as F, C, E, and B", () => {
+    const sharp = generateKeySignatureCard("F#", "Major", "spell");
+    expect(sharp.answer).toEqual(["F#", "C#", "G#", "D#", "A#", "F"]);
+
+    const flat = generateKeySignatureCard("Cb", "Major", "spell");
+    expect(flat.prompt).toBe("Which notes are accidentals in C♭ Major?");
+    expect(flat.answer).toEqual(["Bb", "Eb", "Ab", "Db", "Gb", "B", "E"]);
   });
 
   it("uses the relative major signature for minor keys", () => {

@@ -1,5 +1,5 @@
 import type { KeySignatureInfo, ParsedNote } from "@/lib/musicTheory";
-import { formatNotePretty } from "@/lib/musicTheory";
+import { formatNotePretty, simplifyEnharmonic } from "@/lib/musicTheory";
 
 const LINE_GAP = 14;
 const STAFF_TOP = 40;
@@ -174,7 +174,7 @@ export function KeySignatureStaff({
       ? "Treble staff with no sharps or flats"
       : `Treble staff with ${count} ${
           signature.type === "sharp" ? "sharps" : "flats"
-        }: ${signature.notes.map(formatNotePretty).join(", ")}`;
+        }: ${signature.notes.map((note) => formatNotePretty(simplifyEnharmonic(note))).join(", ")}`;
 
   return (
     <svg
@@ -246,7 +246,7 @@ export function KeySignatureStaff({
                 fontWeight="600"
                 fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
               >
-                {formatNotePretty(note)}
+                {formatNotePretty(simplifyEnharmonic(note))}
               </text>
             </g>
           );

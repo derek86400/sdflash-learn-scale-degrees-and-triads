@@ -354,6 +354,23 @@ function spellPitchClass(
   };
 }
 
+/** E#, B#, Fb, and Cb are shown as F, C, E, and B. */
+export function simplifyEnharmonic(note: ParsedNote): ParsedNote {
+  if (note.letter === "E" && note.accidental === "#") {
+    return { letter: "F", accidental: "", semitone: note.semitone };
+  }
+  if (note.letter === "B" && note.accidental === "#") {
+    return { letter: "C", accidental: "", semitone: note.semitone };
+  }
+  if (note.letter === "F" && note.accidental === "b") {
+    return { letter: "E", accidental: "", semitone: note.semitone };
+  }
+  if (note.letter === "C" && note.accidental === "b") {
+    return { letter: "B", accidental: "", semitone: note.semitone };
+  }
+  return note;
+}
+
 export function spellTriad(rootInput: string, quality: TriadQuality): ParsedNote[] {
   const root = parseNote(rootInput);
   const preferFlats = preferFlatsForRoot(root);
@@ -366,7 +383,7 @@ export function spellTriad(rootInput: string, quality: TriadQuality): ParsedNote
     notes.push(spellPitchClass(letter, semitone, preferFlats));
   });
 
-  return notes;
+  return notes.map(simplifyEnharmonic);
 }
 
 function getKeySignature(root: ParsedNote, mode: KeyMode): Accidental[] {
@@ -461,7 +478,7 @@ export function getScaleNotes(rootInput: string, mode: KeyMode): ParsedNote[] {
   return pattern.map((interval, index) => {
     const letter = letterAt(letterIndex(root.letter) + index);
     const semitone = (root.semitone + interval) % 12;
-    return spellPitchClass(letter, semitone, preferFlats);
+    return simplifyEnharmonic(spellPitchClass(letter, semitone, preferFlats));
   });
 }
 
@@ -599,7 +616,7 @@ function formatAccidentalsDisplay(signature: KeySignatureInfo): string {
   if (signature.notes.length === 0) {
     return "no sharps or flats";
   }
-  return signature.notes.map(formatNotePretty).join(" ");
+  return signature.notes.map((note) => formatNotePretty(simplifyEnharmonic(note))).join(" ");
 }
 
 export function generateKeySignatureCard(
@@ -635,7 +652,7 @@ export function generateKeySignatureCard(
     keyRoot,
     keyMode: mode,
     prompt: `Which notes are accidentals in ${keyName}?`,
-    answer: signature.notes.map(formatNote),
+    answer: signature.notes.map((note) => formatNote(simplifyEnharmonic(note))),
     answerDisplay: `${keyName} · ${accidentalsDisplay}`,
     signature,
     relativeKey: relative.root,
