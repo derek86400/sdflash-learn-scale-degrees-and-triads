@@ -40,6 +40,9 @@ function contentTypeLabel(content: FlashcardContent): string {
   if (content.type === "triad") {
     return content.answer.length === 4 ? "Seventh Spelling" : "Triad Spelling";
   }
+  if (content.type === "diatonicChord") {
+    return content.kind === "seventh" ? "Seventh in Key" : "Triad in Key";
+  }
   if (content.type === "keySignature") return "Key Signature";
   if (content.type === "modeFormula") return "Mode Formula";
   if (content.type === "ledgerLine") return "Ledger Lines";
@@ -103,7 +106,12 @@ export function ReviewSession({ deckId }: { deckId: string }) {
   );
 
   const handleReveal = useCallback(() => {
-    if (settings.reviewMode === "input" && !inputSubmitted && content) {
+    if (
+      settings.reviewMode === "input" &&
+      content?.type !== "diatonicChord" &&
+      !inputSubmitted &&
+      content
+    ) {
       if (canCheckInput(content)) {
         const notes =
           content.type === "ledgerLine"
@@ -178,6 +186,8 @@ export function ReviewSession({ deckId }: { deckId: string }) {
     );
   }
 
+  const recallOnly =
+    settings.reviewMode === "selfGrade" || content.type === "diatonicChord";
   const slots =
     content.type === "triad"
       ? content.answer.length
@@ -226,7 +236,7 @@ export function ReviewSession({ deckId }: { deckId: string }) {
           </div>
         )}
 
-        {settings.reviewMode === "input" && !session.revealed && (
+        {!recallOnly && !session.revealed && (
           <div className="mt-10 space-y-6">
             {slots > 0 && (
               <PitchKeyboard
@@ -294,7 +304,7 @@ export function ReviewSession({ deckId }: { deckId: string }) {
           </div>
         )}
 
-        {settings.reviewMode === "selfGrade" && !session.revealed && (
+        {recallOnly && !session.revealed && (
           <div className="mt-auto pt-16">
             <button
               type="button"
@@ -308,7 +318,7 @@ export function ReviewSession({ deckId }: { deckId: string }) {
 
         {session.revealed && (
           <div className="mt-10 space-y-6">
-            {settings.reviewMode === "input" && inputCorrect != null && (
+            {!recallOnly && inputCorrect != null && (
               <p
                 className={`text-lg font-medium ${
                   inputCorrect ? "text-emerald-400" : "text-rose-400"

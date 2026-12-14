@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
+  cardMixKey,
   chordIntroductionRank,
+  generateAllDiatonicChordCards,
   generateAllKeySignatureCards,
   generateAllLedgerLineCards,
   generateAllModeFormulaCards,
@@ -77,6 +79,9 @@ function contentKey(content: FlashcardContent): string {
   if (content.type === "triad") {
     return `triad:${content.root.letter}${content.root.accidental}:${content.quality}`;
   }
+  if (content.type === "diatonicChord") {
+    return `diatonic:${content.keyRoot.letter}${content.keyRoot.accidental}:${content.keyMode}:${content.degree}:${content.kind}`;
+  }
   if (content.type === "keySignature") {
     return `keysig:${content.promptKind}:${content.keyRoot.letter}${content.keyRoot.accidental}:${content.keyMode}`;
   }
@@ -91,12 +96,14 @@ function contentKey(content: FlashcardContent): string {
 
 function buildInitialData() {
   const triadCards = generateAllTriadCards();
+  const diatonicCards = generateAllDiatonicChordCards();
   const scaleCards = generateAllScaleDegreeCards();
   const keySignatureCards = generateAllKeySignatureCards();
   const modeFormulaCards = generateAllModeFormulaCards();
   const ledgerLineCards = generateAllLedgerLineCards();
   const allContent = [
     ...triadCards,
+    ...diatonicCards,
     ...scaleCards,
     ...keySignatureCards,
     ...modeFormulaCards,
@@ -124,8 +131,15 @@ function buildInitialData() {
       id: "triads",
       name: "Triads/7ths",
       description:
-        "Spell major, then minor, augmented, and diminished triads, then dominant and major 7ths. Each group unlocks after the previous one is learned.",
+        "Spell major, minor, augmented, and diminished triads, then major 7, minor 7, and dominant 7 chords. Each group unlocks after the previous one, and the cards within a group are shuffled.",
       cardIds: registerDeck("triads", triadCards),
+    },
+    {
+      id: "chords-in-keys",
+      name: "Chords in Every Key",
+      description:
+        "Recall the triad on every degree of each major and minor key, then the full seventh chords. Triads come first. Cards are shuffled, and you rate how hard each one was.",
+      cardIds: registerDeck("chords-in-keys", diatonicCards),
     },
     {
       id: "scale-degrees",
@@ -158,7 +172,7 @@ function buildInitialData() {
       id: "main",
       name: "Combined Drill",
       description:
-        "Mixed triads and 7ths, scale degrees, key signatures, modes, and ledger lines.",
+        "Every exercise: chord spelling, triads and sevenths in every key, scale degrees, key signatures, modes, and ledger lines.",
       cardIds: registerDeck("main", allContent),
     },
   ];
@@ -175,11 +189,16 @@ function compareChordIntroduction(a: SRSCard, b: SRSCard): number {
   const bRank = seed.content[b.contentId]
     ? chordIntroductionRank(seed.content[b.contentId])
     : null;
-  if (aRank == null || bRank == null) return 0;
-  return aRank - bRank;
+  if (aRank != null && bRank != null && aRank !== bRank) return aRank - bRank;
+  return cardMixKey(a.contentId) - cardMixKey(b.contentId);
 }
 
-function cardsReadyToStudy(cards: SRSCard[]): SRSCard[] {
+function compareShuffled(a: SRSCard, b: SRSCard): number {
+  return cardMixKey(a.contentId) - cardMixKey(b.contentId);
+}
+
+function cardsReadyToStudy(cards: SRSCard[], deckId?: string): SRSCard[] {
+  if (deckId === "main") return cards;
   return selectActiveChordCards(cards, seed.content);
 }
 
@@ -226,7 +245,7 @@ export const useDeckStore = create<DeckStore>()(
             : Object.keys(state.cards);
         const deckCards = ids.map((id) => state.cards[id]).filter(Boolean);
         const stats = getReviewStats(
-          cardsReadyToStudy(deckCards),
+          cardsReadyToStudy(deckCards, deckId),
           Date.now(),
           state.settings.dailyNewLimit
         );
@@ -239,14 +258,15 @@ export const useDeckStore = create<DeckStore>()(
         if (!deck) return;
 
         const deckCards = cardsReadyToStudy(
-          deck.cardIds.map((id) => state.cards[id]).filter(Boolean)
+          deck.cardIds.map((id) => state.cards[id]).filter(Boolean),
+          deckId
         );
         const next = getNextCard(
           deckCards,
           Date.now(),
           state.settings.dailyNewLimit,
           null,
-          compareChordIntroduction
+          deckId === "main" ? compareShuffled : compareChordIntroduction
         );
 
         set({
@@ -291,7 +311,8 @@ export const useDeckStore = create<DeckStore>()(
         const deckCards = cardsReadyToStudy(
           (deck?.cardIds ?? [])
             .map((id) => (id === currentCardId ? updated : state.cards[id]))
-            .filter(Boolean)
+            .filter(Boolean),
+          activeDeckId
         );
 
         const next = getNextCard(
@@ -299,7 +320,7 @@ export const useDeckStore = create<DeckStore>()(
           Date.now(),
           state.settings.dailyNewLimit,
           currentCardId,
-          compareChordIntroduction
+          activeDeckId === "main" ? compareShuffled : compareChordIntroduction
         );
 
         set({

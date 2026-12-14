@@ -2,6 +2,7 @@ import { ReviewSession } from "@/components/flashcard/ReviewSession";
 
 const DECK_IDS = [
   "triads",
+  "chords-in-keys",
   "scale-degrees",
   "key-signatures",
   "mode-formulas",

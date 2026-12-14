@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   formatNote,
   formatNotePretty,
+  chordIntroductionRank,
+  generateAllDiatonicChordCards,
   generateAllKeySignatureCards,
   generateAllLedgerLineCards,
   generateAllModeFormulaCards,
   generateAllTriadCards,
+  generateDiatonicChordCard,
   generateTriadCard,
   selectActiveChordCards,
   generateScaleDegreeCard,
@@ -85,6 +88,12 @@ describe("spellTriad", () => {
       "E",
       "G",
       "B",
+    ]);
+    expect(spellTriad("C", "Minor7").map(formatNote)).toEqual([
+      "C",
+      "Eb",
+      "G",
+      "Bb",
     ]);
     expect(spellTriad("F#", "Dominant7").map(formatNote)).toEqual([
       "F#",
@@ -174,9 +183,9 @@ describe("card generators", () => {
     expect(card.prompt).not.toMatch(/Mediant|Subdominant|Dominant|Tonic/i);
   });
 
-  it("generates 72 triad and seventh cards in learning order", () => {
+  it("generates 84 triad and seventh cards in learning order", () => {
     const cards = generateAllTriadCards();
-    expect(cards).toHaveLength(72);
+    expect(cards).toHaveLength(84);
     expect(cards.slice(0, 12).every((card) => card.quality === "Major")).toBe(
       true
     );
@@ -189,16 +198,184 @@ describe("card generators", () => {
     expect(
       cards.slice(36, 48).every((card) => card.quality === "Diminished")
     ).toBe(true);
-    expect(
-      cards.slice(48, 60).every((card) => card.quality === "Dominant7")
-    ).toBe(true);
-    expect(cards.slice(60).every((card) => card.quality === "Major7")).toBe(
+    expect(cards.slice(48, 60).every((card) => card.quality === "Major7")).toBe(
+      true
+    );
+    expect(cards.slice(60, 72).every((card) => card.quality === "Minor7")).toBe(
+      true
+    );
+    expect(cards.slice(72).every((card) => card.quality === "Dominant7")).toBe(
       true
     );
     expect(cards[0].prompt).toBe("Spell C Major");
-    expect(cards[48].prompt).toBe("Spell C Dominant 7");
-    expect(cards[48].answer).toHaveLength(4);
-    expect(cards[60].prompt).toBe("Spell C Major 7");
+    expect(cards[48].prompt).toBe("Spell C Major 7");
+    expect(cards[60].prompt).toBe("Spell C Minor 7");
+    expect(cards[60].answer).toEqual(["C", "Eb", "G", "Bb"]);
+    expect(cards[72].prompt).toBe("Spell C Dominant 7");
+    expect(cards[72].answer).toHaveLength(4);
+  });
+
+  it("shuffles cards inside a chord group instead of starting on C", () => {
+    const majors = generateAllTriadCards().filter(
+      (card) => card.quality === "Major"
+    );
+    const roots = [...majors]
+      .sort(
+        (a, b) =>
+          (chordIntroductionRank(a) ?? 0) - (chordIntroductionRank(b) ?? 0)
+      )
+      .map((card) => formatNote(card.root));
+    expect(roots).not.toEqual([
+      "C",
+      "C#",
+      "D",
+      "Eb",
+      "E",
+      "F",
+      "F#",
+      "G",
+      "Ab",
+      "A",
+      "Bb",
+      "B",
+    ]);
+    expect(new Set(roots).size).toBe(12);
+
+    const keyTriads = generateAllDiatonicChordCards().filter(
+      (card) => card.kind === "triad"
+    );
+    const keyOrder = [...keyTriads]
+      .sort(
+        (a, b) =>
+          (chordIntroductionRank(a) ?? 0) - (chordIntroductionRank(b) ?? 0)
+      )
+      .slice(0, 4)
+      .map((card) => card.prompt);
+    expect(keyOrder).not.toEqual([
+      "What is the I chord in C Major?",
+      "What is the ii chord in C Major?",
+      "What is the iii chord in C Major?",
+      "What is the IV chord in C Major?",
+    ]);
+  });
+
+  it("spells every diatonic triad and seventh in each major and minor key", () => {
+    expect(generateDiatonicChordCard("C", "Major", 1, "triad")).toMatchObject({
+      prompt: "What is the I chord in C Major?",
+      answer: ["C", "E", "G"],
+      answerDisplay: "C E G (C Major)",
+    });
+    expect(generateDiatonicChordCard("C", "Major", 2, "triad").answer).toEqual([
+      "D",
+      "F",
+      "A",
+    ]);
+    expect(generateDiatonicChordCard("C", "Major", 7, "triad").answer).toEqual([
+      "B",
+      "D",
+      "F",
+    ]);
+    expect(generateDiatonicChordCard("C", "Major", 5, "seventh")).toMatchObject({
+      prompt: "What is the V7 chord in C Major?",
+      answer: ["G", "B", "D", "F"],
+      answerDisplay: "G B D F (G Dominant 7)",
+    });
+    expect(generateDiatonicChordCard("C", "Major", 7, "seventh").answer).toEqual([
+      "B",
+      "D",
+      "F",
+      "A",
+    ]);
+    expect(generateDiatonicChordCard("A", "Minor", 1, "triad").answer).toEqual([
+      "A",
+      "C",
+      "E",
+    ]);
+    expect(generateDiatonicChordCard("A", "Minor", 2, "triad")).toMatchObject({
+      prompt: "What is the ii° chord in A Minor?",
+      answer: ["B", "D", "F"],
+    });
+    expect(generateDiatonicChordCard("A", "Minor", 5, "seventh").answer).toEqual([
+      "E",
+      "G",
+      "B",
+      "D",
+    ]);
+    expect(generateDiatonicChordCard("A", "Minor", 7, "seventh")).toMatchObject({
+      prompt: "What is the VII7 chord in A Minor?",
+      answer: ["G", "B", "D", "F"],
+    });
+    expect(generateDiatonicChordCard("Eb", "Major", 4, "triad").answer).toEqual([
+      "Ab",
+      "C",
+      "Eb",
+    ]);
+    expect(generateDiatonicChordCard("F#", "Major", 7, "seventh").answer).toEqual([
+      "F",
+      "G#",
+      "B",
+      "D#",
+    ]);
+
+    const cards = generateAllDiatonicChordCards();
+    expect(cards).toHaveLength(336);
+    expect(cards.slice(0, 168).every((card) => card.kind === "triad")).toBe(true);
+    expect(cards.slice(168).every((card) => card.kind === "seventh")).toBe(true);
+    expect(cards[0].prompt).toBe("What is the I chord in C Major?");
+    expect(cards[84].prompt).toBe("What is the i chord in C Minor?");
+    expect(cards[168].prompt).toBe("What is the Imaj7 chord in C Major?");
+
+    for (const card of cards) {
+      expect(card.answer).toHaveLength(card.kind === "seventh" ? 4 : 3);
+      expect(card.answer.join(" ")).not.toMatch(/bb|##/);
+      const semitones = card.answer.map((note) => parseNote(note).semitone);
+      expect(new Set(semitones).size).toBe(card.answer.length);
+    }
+  });
+
+  it("keeps key triads locked until major 7ths are learned", () => {
+    const chromatic = generateAllTriadCards().map((card) => ({
+      contentId: `triad:${card.root.letter}${card.root.accidental}:${card.quality}`,
+      state: "review" as const,
+    }));
+    const diatonic = generateAllDiatonicChordCards().map((card) => ({
+      contentId: `diatonic:${card.keyRoot.letter}${card.keyRoot.accidental}:${card.keyMode}:${card.degree}:${card.kind}`,
+      state: "new" as const,
+      kind: card.kind,
+    }));
+    const content = {
+      ...Object.fromEntries(
+        generateAllTriadCards().map((card) => [
+          `triad:${card.root.letter}${card.root.accidental}:${card.quality}`,
+          card,
+        ])
+      ),
+      ...Object.fromEntries(
+        generateAllDiatonicChordCards().map((card) => [
+          `diatonic:${card.keyRoot.letter}${card.keyRoot.accidental}:${card.keyMode}:${card.degree}:${card.kind}`,
+          card,
+        ])
+      ),
+    };
+
+    const open = selectActiveChordCards([...chromatic, ...diatonic], content);
+    expect(open.some((card) => "kind" in card && card.kind === "triad")).toBe(
+      true
+    );
+    expect(open.some((card) => "kind" in card && card.kind === "seventh")).toBe(
+      false
+    );
+
+    const majorsStillNew = chromatic.map((card) =>
+      card.contentId.endsWith(":Major") ? { ...card, state: "new" } : card
+    );
+    const locked = selectActiveChordCards(
+      [...majorsStillNew, ...diatonic],
+      content
+    );
+    expect(locked.some((card) => card.contentId.startsWith("diatonic:"))).toBe(
+      false
+    );
   });
 
   it("keeps later chord qualities locked until the previous group is learned", () => {
@@ -226,13 +403,16 @@ describe("card generators", () => {
     expect(minorsOpen.some((card) => card.quality === "Augmented")).toBe(false);
 
     const throughDiminished = cards.map((card) =>
-      card.quality === "Major7" || card.quality === "Dominant7"
+      card.quality === "Major7" ||
+      card.quality === "Minor7" ||
+      card.quality === "Dominant7"
         ? card
         : { ...card, state: "review" }
     );
     const seventhsOpen = selectActiveChordCards(throughDiminished, content);
-    expect(seventhsOpen.some((card) => card.quality === "Dominant7")).toBe(true);
-    expect(seventhsOpen.some((card) => card.quality === "Major7")).toBe(false);
+    expect(seventhsOpen.some((card) => card.quality === "Major7")).toBe(true);
+    expect(seventhsOpen.some((card) => card.quality === "Minor7")).toBe(false);
+    expect(seventhsOpen.some((card) => card.quality === "Dominant7")).toBe(false);
   });
 
   it("generates key signature identify and spell cards", () => {

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlignJustify, BookOpen, Clock, Layers, Music2, Play, Repeat } from "lucide-react";
+import { AlignJustify, BookOpen, Clock, Layers, ListMusic, Music2, Play, Repeat } from "lucide-react";
 import { SDFlashLogo } from "@/components/brand/SDFlashLogo";
 import { TrebleClefIcon } from "@/components/flashcard/KeySignatureStaff";
 import { formatStudyDuration, studyTimeForDay } from "@/lib/studyTime";
@@ -10,6 +10,7 @@ import { useDeckStore, useStoreHydrated } from "@/store/deckStore";
 
 const deckIcons: Record<string, ReactNode> = {
   triads: <Music2 className="h-5 w-5" />,
+  "chords-in-keys": <ListMusic className="h-5 w-5" />,
   "scale-degrees": <Layers className="h-5 w-5" />,
   "key-signatures": <TrebleClefIcon className="h-6 w-2.5" />,
   "mode-formulas": <Repeat className="h-5 w-5" />,
@@ -54,8 +55,8 @@ export function DeckList() {
           Spaced Repetition
         </p>
         <p className="mt-3 max-w-2xl text-zinc-400">
-          Speed-drill triads and 7ths, scale degrees, key signatures, mode formulas,
-          and ledger lines with Anki-style scheduling and strict note spelling.
+          Speed-drill chord spelling, triads and sevenths in every key, scale degrees,
+          key signatures, mode formulas, and ledger lines.
         </p>
       </header>
 

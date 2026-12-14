@@ -5,8 +5,9 @@ export type TriadQuality =
   | "Minor"
   | "Augmented"
   | "Diminished"
-  | "Dominant7"
-  | "Major7";
+  | "Major7"
+  | "Minor7"
+  | "Dominant7";
 export type KeyMode = "Major" | "Minor";
 
 export interface ParsedNote {
@@ -19,6 +20,19 @@ export interface TriadCard {
   type: "triad";
   root: ParsedNote;
   quality: TriadQuality;
+  prompt: string;
+  answer: string[];
+  answerDisplay: string;
+}
+
+export type DiatonicChordKind = "triad" | "seventh";
+
+export interface DiatonicChordCard {
+  type: "diatonicChord";
+  keyRoot: ParsedNote;
+  keyMode: KeyMode;
+  degree: number;
+  kind: DiatonicChordKind;
   prompt: string;
   answer: string[];
   answerDisplay: string;
@@ -97,10 +111,13 @@ export interface LedgerLineCard {
 
 export type FlashcardContent =
   | TriadCard
+  | DiatonicChordCard
   | ScaleDegreeCard
   | KeySignatureCard
   | ModeFormulaCard
   | LedgerLineCard;
+
+export type ChordStage = TriadQuality | "KeyTriads" | "KeySevenths";
 
 const LETTERS: Letter[] = ["C", "D", "E", "F", "G", "A", "B"];
 
@@ -127,8 +144,9 @@ const TRIAD_INTERVALS: Record<TriadQuality, number[]> = {
   Minor: [3, 4],
   Augmented: [4, 4],
   Diminished: [3, 3],
-  Dominant7: [4, 3, 3],
   Major7: [4, 3, 4],
+  Minor7: [3, 4, 3],
+  Dominant7: [4, 3, 3],
 };
 
 const MAJOR_KEY_SIGNATURES: Record<number, Accidental[]> = {
@@ -164,25 +182,94 @@ const ROOTS: ParsedNote[] = [
   parseNote("B"),
 ];
 
-export const CHORD_STAGE_ORDER: TriadQuality[] = [
+export const CHORD_STAGE_ORDER: ChordStage[] = [
   "Major",
   "Minor",
   "Augmented",
   "Diminished",
-  "Dominant7",
+  "KeyTriads",
   "Major7",
+  "Minor7",
+  "Dominant7",
+  "KeySevenths",
 ];
 
-const TRIAD_QUALITIES: TriadQuality[] = CHORD_STAGE_ORDER;
+const TRIAD_QUALITIES: TriadQuality[] = [
+  "Major",
+  "Minor",
+  "Augmented",
+  "Diminished",
+  "Major7",
+  "Minor7",
+  "Dominant7",
+];
+
+const DIATONIC_NUMERALS: Record<KeyMode, Record<DiatonicChordKind, string[]>> = {
+  Major: {
+    triad: ["I", "ii", "iii", "IV", "V", "vi", "vii°"],
+    seventh: ["Imaj7", "ii7", "iii7", "IVmaj7", "V7", "vi7", "viiø7"],
+  },
+  Minor: {
+    triad: ["i", "ii°", "III", "iv", "v", "VI", "VII"],
+    seventh: ["i7", "iiø7", "IIImaj7", "iv7", "v7", "VImaj7", "VII7"],
+  },
+};
+
+const DIATONIC_QUALITY_LABELS: Record<
+  KeyMode,
+  Record<DiatonicChordKind, string[]>
+> = {
+  Major: {
+    triad: [
+      "Major",
+      "Minor",
+      "Minor",
+      "Major",
+      "Major",
+      "Minor",
+      "Diminished",
+    ],
+    seventh: [
+      "Major 7",
+      "Minor 7",
+      "Minor 7",
+      "Major 7",
+      "Dominant 7",
+      "Minor 7",
+      "Half-diminished 7",
+    ],
+  },
+  Minor: {
+    triad: [
+      "Minor",
+      "Diminished",
+      "Major",
+      "Minor",
+      "Minor",
+      "Major",
+      "Major",
+    ],
+    seventh: [
+      "Minor 7",
+      "Half-diminished 7",
+      "Major 7",
+      "Minor 7",
+      "Minor 7",
+      "Major 7",
+      "Dominant 7",
+    ],
+  },
+};
 
 export function chordQualityLabel(quality: TriadQuality): string {
   if (quality === "Dominant7") return "Dominant 7";
   if (quality === "Major7") return "Major 7";
+  if (quality === "Minor7") return "Minor 7";
   return quality;
 }
 
 export function isSeventhChord(quality: TriadQuality): boolean {
-  return quality === "Dominant7" || quality === "Major7";
+  return quality === "Dominant7" || quality === "Major7" || quality === "Minor7";
 }
 
 const KEY_ROOTS: ParsedNote[] = ROOTS;
@@ -502,6 +589,64 @@ function formatOrdinal(degree: number): string {
   return `${degree}th`;
 }
 
+export function getDiatonicChordNotes(
+  keyRootInput: string,
+  mode: KeyMode,
+  degree: number,
+  kind: DiatonicChordKind
+): ParsedNote[] {
+  if (degree < 1 || degree > 7 || !Number.isInteger(degree)) {
+    throw new Error(`Invalid scale degree: ${degree}`);
+  }
+
+  const scale = getScaleNotes(keyRootInput, mode);
+  const steps = kind === "seventh" ? [0, 2, 4, 6] : [0, 2, 4];
+  return steps.map((step) => scale[(degree - 1 + step) % 7]);
+}
+
+export function generateDiatonicChordCard(
+  keyRootInput: string,
+  mode: KeyMode,
+  degree: number,
+  kind: DiatonicChordKind
+): DiatonicChordCard {
+  const keyRoot = parseNote(keyRootInput);
+  const notes = getDiatonicChordNotes(keyRootInput, mode, degree, kind);
+  const answer = notes.map(formatNote);
+  const numeral = DIATONIC_NUMERALS[mode][kind][degree - 1];
+  const quality = DIATONIC_QUALITY_LABELS[mode][kind][degree - 1];
+
+  return {
+    type: "diatonicChord",
+    keyRoot,
+    keyMode: mode,
+    degree,
+    kind,
+    prompt: `What is the ${numeral} chord in ${formatNote(keyRoot)} ${mode}?`,
+    answer,
+    answerDisplay: `${answer.join(" ")} (${formatNote(notes[0])} ${quality})`,
+  };
+}
+
+export function generateAllDiatonicChordCards(): DiatonicChordCard[] {
+  const cards: DiatonicChordCard[] = [];
+  const kinds: DiatonicChordKind[] = ["triad", "seventh"];
+
+  for (const kind of kinds) {
+    for (const mode of KEY_MODES) {
+      for (const keyRoot of KEY_ROOTS) {
+        for (const degree of SCALE_DEGREES) {
+          cards.push(
+            generateDiatonicChordCard(formatNote(keyRoot), mode, degree, kind)
+          );
+        }
+      }
+    }
+  }
+
+  return cards;
+}
+
 export function generateTriadCard(
   rootInput: string,
   quality: TriadQuality
@@ -548,15 +693,41 @@ export function generateAllTriadCards(): TriadCard[] {
   return cards;
 }
 
+function chordStageIndex(content: FlashcardContent): number | null {
+  if (content.type === "triad") {
+    return CHORD_STAGE_ORDER.indexOf(content.quality);
+  }
+  if (content.type === "diatonicChord") {
+    return CHORD_STAGE_ORDER.indexOf(
+      content.kind === "seventh" ? "KeySevenths" : "KeyTriads"
+    );
+  }
+  return null;
+}
+
+/** Stable shuffle key so a group is not always introduced from C upward. */
+export function cardMixKey(id: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    hash ^= id.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
 export function chordIntroductionRank(content: FlashcardContent): number | null {
-  if (content.type !== "triad") return null;
-  const stage = CHORD_STAGE_ORDER.indexOf(content.quality);
-  const root = ROOTS.findIndex(
-    (note) =>
-      note.letter === content.root.letter &&
-      note.accidental === content.root.accidental
-  );
-  return stage * 100 + Math.max(root, 0);
+  const stage = chordStageIndex(content);
+  if (stage == null || stage < 0) return null;
+
+  const id =
+    content.type === "diatonicChord"
+      ? `diatonic:${content.keyRoot.letter}${content.keyRoot.accidental}:${content.keyMode}:${content.degree}:${content.kind}`
+      : content.type === "triad"
+        ? `triad:${content.root.letter}${content.root.accidental}:${content.quality}`
+        : "";
+  if (!id) return null;
+
+  return stage * 4_294_967_296 + cardMixKey(id);
 }
 
 function chordStageLearned(state: string): boolean {
@@ -571,8 +742,8 @@ export function selectActiveChordCards<T extends { contentId: string; state: str
 
   for (const card of cards) {
     const content = contentById[card.contentId];
-    if (content?.type !== "triad") continue;
-    const stage = CHORD_STAGE_ORDER.indexOf(content.quality);
+    const stage = content ? chordStageIndex(content) : null;
+    if (stage == null || stage < 0) continue;
     const group = byStage.get(stage) ?? [];
     group.push(card);
     byStage.set(stage, group);
@@ -595,8 +766,9 @@ export function selectActiveChordCards<T extends { contentId: string; state: str
 
   return cards.filter((card) => {
     const content = contentById[card.contentId];
-    if (content?.type !== "triad") return true;
-    return CHORD_STAGE_ORDER.indexOf(content.quality) <= allowedStage;
+    const stage = content ? chordStageIndex(content) : null;
+    if (stage == null || stage < 0) return true;
+    return stage <= allowedStage;
   });
 }
 
@@ -868,7 +1040,7 @@ export function validateFlashcardAnswer(
   userNotes: string[],
   content: FlashcardContent
 ): boolean {
-  if (content.type === "triad") {
+  if (content.type === "triad" || content.type === "diatonicChord") {
     return validateTriadAnswer(userNotes, content.answer);
   }
 

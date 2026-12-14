@@ -115,6 +115,7 @@ export function PitchKeyboard({
 export function formatContentAnswer(content: FlashcardContent): string {
   if (
     content.type === "triad" ||
+    content.type === "diatonicChord" ||
     content.type === "keySignature" ||
     content.type === "modeFormula" ||
     content.type === "ledgerLine"
