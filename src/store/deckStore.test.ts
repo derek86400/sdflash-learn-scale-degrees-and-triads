@@ -43,4 +43,21 @@ describe("per-deck SRS cards", () => {
     expect(merged[triadsId]?.state).toBe("review");
     expect(merged[mainId]?.state).toBe("new");
   });
+
+  it("keeps seventh-chord progress when those cards move to the 7ths exercise", () => {
+    const now = Date.UTC(2026, 8, 20, 12, 0, 0);
+    const oldId = srsCardId("triads", "triad:C:Major7");
+    const reviewed = reviewCard(
+      createSRSCard(oldId, "triads", "triad:C:Major7", now),
+      4,
+      now
+    );
+
+    const merged = mergeStoredCards({ [oldId]: reviewed });
+    const seventhsId = srsCardId("sevenths", "triad:C:Major7");
+
+    expect(merged[seventhsId]?.state).toBe("review");
+    expect(merged[seventhsId]?.deckId).toBe("sevenths");
+    expect(merged[oldId]).toBeUndefined();
+  });
 });

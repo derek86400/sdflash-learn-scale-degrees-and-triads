@@ -10,7 +10,7 @@ import { useDeckStore, useStoreHydrated } from "@/store/deckStore";
 
 const deckIcons: Record<string, ReactNode> = {
   triads: <Music2 className="h-5 w-5" />,
-  "chords-in-keys": <ListMusic className="h-5 w-5" />,
+  sevenths: <ListMusic className="h-5 w-5" />,
   "scale-degrees": <Layers className="h-5 w-5" />,
   "key-signatures": <TrebleClefIcon className="h-6 w-2.5" />,
   "mode-formulas": <Repeat className="h-5 w-5" />,
@@ -55,8 +55,8 @@ export function DeckList() {
           Spaced Repetition
         </p>
         <p className="mt-3 max-w-2xl text-zinc-400">
-          Speed-drill chord spelling, triads and sevenths in every key, scale degrees,
-          key signatures, mode formulas, and ledger lines.
+          Speed-drill triads, 7ths, scale degrees, key signatures, mode formulas,
+          and ledger lines.
         </p>
       </header>
 

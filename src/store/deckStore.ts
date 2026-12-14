@@ -12,6 +12,7 @@ import {
   generateAllModeFormulaCards,
   generateAllScaleDegreeCards,
   generateAllTriadCards,
+  isSeventhChord,
   selectActiveChordCards,
   type FlashcardContent,
 } from "@/lib/musicTheory";
@@ -95,8 +96,16 @@ function contentKey(content: FlashcardContent): string {
 }
 
 function buildInitialData() {
-  const triadCards = generateAllTriadCards();
+  const spellingCards = generateAllTriadCards();
   const diatonicCards = generateAllDiatonicChordCards();
+  const triadCards = [
+    ...spellingCards.filter((card) => !isSeventhChord(card.quality)),
+    ...diatonicCards.filter((card) => card.kind === "triad"),
+  ];
+  const seventhCards = [
+    ...spellingCards.filter((card) => isSeventhChord(card.quality)),
+    ...diatonicCards.filter((card) => card.kind === "seventh"),
+  ];
   const scaleCards = generateAllScaleDegreeCards();
   const keySignatureCards = generateAllKeySignatureCards();
   const modeFormulaCards = generateAllModeFormulaCards();
@@ -129,17 +138,17 @@ function buildInitialData() {
   const decks: Deck[] = [
     {
       id: "triads",
-      name: "Triads/7ths",
+      name: "Triads",
       description:
-        "Spell major, minor, augmented, and diminished triads, then major 7, minor 7, and dominant 7 chords. Each group unlocks after the previous one, and the cards within a group are shuffled.",
+        "Major, minor, augmented, and diminished triads on every root, then the triad of every degree in each major and minor key. Each group unlocks after the previous one, and the cards are shuffled.",
       cardIds: registerDeck("triads", triadCards),
     },
     {
-      id: "chords-in-keys",
-      name: "Chords in Every Key",
+      id: "sevenths",
+      name: "7ths",
       description:
-        "Recall the triad on every degree of each major and minor key, then the full seventh chords. Triads come first. Cards are shuffled, and you rate how hard each one was.",
-      cardIds: registerDeck("chords-in-keys", diatonicCards),
+        "Major 7, minor 7, and dominant 7 chords on every root, then the seventh chord of every degree in each major and minor key. Each group unlocks after the previous one, and the cards are shuffled.",
+      cardIds: registerDeck("sevenths", seventhCards),
     },
     {
       id: "scale-degrees",
@@ -172,7 +181,7 @@ function buildInitialData() {
       id: "main",
       name: "Combined Drill",
       description:
-        "Every exercise: chord spelling, triads and sevenths in every key, scale degrees, key signatures, modes, and ledger lines.",
+        "Every exercise: triads, 7ths, scale degrees, key signatures, modes, and ledger lines.",
       cardIds: registerDeck("main", allContent),
     },
   ];
@@ -209,7 +218,17 @@ export function mergeStoredCards(
   const mergedCards: Record<string, SRSCard> = {};
 
   for (const [id, seedCard] of Object.entries(seed.cards)) {
-    const source = saved[id] ?? saved[seedCard.contentId] ?? seedCard;
+    const previousLocations = [
+      saved[id],
+      saved[seedCard.contentId],
+      seedCard.deckId === "sevenths"
+        ? saved[`triads::${seedCard.contentId}`]
+        : undefined,
+      seedCard.contentId.startsWith("diatonic:")
+        ? saved[`chords-in-keys::${seedCard.contentId}`]
+        : undefined,
+    ];
+    const source = previousLocations.find((card) => card != null) ?? seedCard;
     mergedCards[id] = {
       ...source,
       id,

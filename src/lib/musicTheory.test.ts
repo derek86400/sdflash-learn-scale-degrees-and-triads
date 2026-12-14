@@ -415,6 +415,28 @@ describe("card generators", () => {
     expect(seventhsOpen.some((card) => card.quality === "Dominant7")).toBe(false);
   });
 
+  it("starts a sevenths-only set on major 7ths", () => {
+    const cards = generateAllTriadCards()
+      .filter((card) => card.answer.length === 4)
+      .map((card) => ({
+        contentId: `triad:${card.root.letter}${card.root.accidental}:${card.quality}`,
+        state: "new",
+        quality: card.quality,
+      }));
+    const content = Object.fromEntries(
+      generateAllTriadCards()
+        .filter((card) => card.answer.length === 4)
+        .map((card) => [
+          `triad:${card.root.letter}${card.root.accidental}:${card.quality}`,
+          card,
+        ])
+    );
+
+    const open = selectActiveChordCards(cards, content);
+    expect(open.every((card) => card.quality === "Major7")).toBe(true);
+    expect(open).toHaveLength(12);
+  });
+
   it("generates key signature identify and spell cards", () => {
     const identify = generateKeySignatureCard("D", "Major", "identify");
     expect(identify.prompt).toBe("What major key is this?");

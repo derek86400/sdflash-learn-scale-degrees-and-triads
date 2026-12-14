@@ -4,8 +4,8 @@ An Anki-inspired spaced repetition flashcard app for music theory speed-drilling
 
 ## Features
 
-- **Triads/7ths**: Spell major, minor, augmented, and diminished triads, then major 7, minor 7, and dominant 7 chords. Each group unlocks after the previous one, in a shuffled order
-- **Chords in Every Key**: Recall every triad in each major and minor key, then the full seventh chords. Triads come first, cards are shuffled, and you rate the difficulty
+- **Triads**: Major, minor, augmented, and diminished triads on every root, then every degree's triad in each major and minor key
+- **7ths**: Major 7, minor 7, and dominant 7 chords on every root, then every degree's seventh chord in each major and minor key
 - **Combined Drill**: Every exercise in the app, mixed together
 - **Scale Degrees**: Identify diatonic degrees in major and minor keys
 - **Key Signatures**: Read signatures on a treble staff and name the accidental notes on those same lines and spaces

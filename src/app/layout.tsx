@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "SDFlash | Music Theory SRS",
   description:
-    "Spaced repetition flashcards for triads and 7ths, scale degrees, key signatures, modes, and ledger lines.",
+    "Spaced repetition flashcards for triads, 7ths, scale degrees, key signatures, modes, and ledger lines.",
 };
 
 export default function RootLayout({
